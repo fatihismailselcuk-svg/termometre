@@ -1,95 +1,155 @@
-<!doctype html>
-<html lang="tr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b1220">
-<title>SHT30 • BLE Termometre</title>
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f4f7fb"><meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
+<title>Ev Isıtma · MQTT</title>
 <style>
-:root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0b1220;color:#eff6ff}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 90% 0%,#173056 0%,transparent 45%),#0b1220}
-main{max-width:580px;margin:auto;padding:25px 18px 40px}.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8faac8;font-weight:700}h1{font-size:27px;margin:7px 0 8px}p{margin:0;color:#9ab0cc;line-height:1.55}.status{display:flex;align-items:center;gap:9px;border:1px solid #2b3b51;background:#142239;border-radius:13px;padding:11px 13px;margin:22px 0 15px;font-size:14px}.dot{height:9px;width:9px;flex:0 0 9px;border-radius:50%;background:#64748b}.dot.live{background:#34d399;box-shadow:0 0 0 5px #34d39919}.actions{display:flex;gap:10px;margin-bottom:20px}.btn{flex:1;border:0;border-radius:13px;padding:14px 10px;font-size:16px;font-weight:700;background:#49a8ff;color:#04101f;cursor:pointer}.btn.secondary{background:#24374e;color:#c9d8ed}.btn:disabled{opacity:.45;cursor:default}.readings{display:grid;grid-template-columns:1fr 1fr;gap:12px}.reading{background:#142239;border:1px solid #2a3a51;border-radius:20px;padding:20px 16px;min-width:0}.reading .label{font-size:13px;color:#9bb3cc}.value{margin:14px 0 7px;font-size:clamp(35px,9vw,51px);font-weight:750;letter-spacing:-.06em;font-variant-numeric:tabular-nums;white-space:nowrap}.unit{font-size:18px;letter-spacing:0;color:#9bb3cc}.hint{font-size:12px;color:#7890aa}.section{margin-top:19px;border:1px solid #2a3a51;border-radius:17px;background:#111e31;padding:16px}.sectionhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-weight:650}#plot{width:100%;height:150px;display:block}.meta{display:grid;grid-template-columns:1fr auto;gap:10px;font-size:13px;margin-top:8px;color:#9bb3cc}.meta strong{color:#e7f1ff;font-weight:600}.console{margin-top:15px;color:#a1b8d2;font-size:12px;overflow-wrap:anywhere;min-height:28px;line-height:1.5}.foot{font-size:12px;margin-top:18px;color:#7d97b5}code{color:#dbeafe}
-</style>
-</head>
-<body>
-<main>
-  <div class="eyebrow">ESP32-C3 · SHT30 · Beacio</div>
-  <h1>Sıcaklık ve nem</h1>
-  <p>iPhone Safari üzerinden doğrudan Bluetooth Low Energy ölçümleri.</p>
-  <div class="status"><span class="dot" id="dot"></span><span id="status" role="status" aria-live="polite">Bağlantı bekleniyor</span></div>
-  <div class="actions"><button class="btn" id="connect">Bluetooth'a bağlan</button><button class="btn secondary" id="disconnect" disabled>Bağlantıyı kes</button></div>
-  <div class="readings">
-    <div class="reading"><div class="label">Sıcaklık</div><div class="value"><span id="temp">--.-</span><span class="unit"> °C</span></div><div class="hint">SHT30 sensörü</div></div>
-    <div class="reading"><div class="label">Bağıl nem</div><div class="value"><span id="humid">--.-</span><span class="unit"> %</span></div><div class="hint">RH ölçümü</div></div>
-  </div>
-  <div class="section"><div class="sectionhead"><span>Sıcaklık geçmişi</span><span style="font-size:12px;color:#89a7c8">Son 60 ölçüm</span></div><canvas id="plot" aria-label="Sıcaklık eğilim grafiği"></canvas><div class="meta"><span>Son ölçüm</span><strong id="stamp">Henüz veri yok</strong><span>Alınan ölçüm</span><strong id="count">0</strong><span>BLE cihazı</span><strong id="device">SHT30-C3</strong></div></div>
-  <div class="console" id="log" aria-live="polite"></div>
-  <p class="foot">Beacio eklentisi etkin olmalı. Bu sayfa HTTPS üzerinden açılmalıdır. BLE servisi: <code>181A</code>. Ölçümler cihazdan yaklaşık 2 saniyede bir gelir.</p>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:#203348;background:#f3f6fa;font-synthesis:none}
+*{box-sizing:border-box}html,body{margin:0;min-width:0}button{font:inherit;cursor:pointer;touch-action:manipulation}
+main{max-width:450px;margin:0 auto;padding:16px 13px 90px}.head{display:flex;justify-content:space-between;align-items:center;margin:2px 3px 16px}
+h1{margin:0;font-size:26px;letter-spacing:-.7px}.subtitle{color:#70849b;font-size:12px;margin-top:3px}.head a{color:#396a9a;text-decoration:none;font-size:13px;font-weight:700}
+.card{background:#fff;border:1px solid #d9e3ed;border-radius:21px;box-shadow:0 4px 18px #21354b0b;margin-bottom:13px;overflow:hidden}
+.mode{padding:15px}.mode label,.micro{display:block;color:#718399;font-size:12px;font-weight:700}.segments{display:flex;padding:4px;gap:4px;background:#edf2f7;border-radius:13px;margin:10px 0}
+.segments button{flex:1;border:0;background:transparent;border-radius:10px;min-height:42px;font-weight:800;font-size:13px;color:#677b91}
+.segments button.active{background:#fff;box-shadow:0 2px 7px #11253815;color:#234961}.modeNote{font-size:12px;color:#668096;min-height:17px}
+.room{position:relative;border-left:6px solid #d7e5f4}.room.warm{background:#fff6f6;border-left-color:#f8b8bd}.room.warm.sent{background:#f6c0c4;border-left-color:#db707a}
+.room.cool{background:#f5faff;border-left-color:#b9dafa}.room.cool.sent{background:#c1dff8;border-left-color:#69a7dd}
+.room.neutral{background:#fff;border-left-color:#c4cdd6}.room .inner{padding:17px 16px 14px}
+.rhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.thermostatSource{margin-top:9px;font-size:11px;color:#3c6482;font-weight:760;line-height:1.5}.thermostatSource.stale{color:#ad6439}
+.rtitle{font-size:19px;font-weight:820;letter-spacing:-.4px}
+.state{border-radius:10px;padding:7px 11px;text-align:center;font-size:13px;font-weight:850;min-width:56px}.warm .state{color:#a13849;background:#fbd9dc}.cool .state{color:#245f91;background:#daedff}.neutral .state{color:#6e7c8e;background:#eef1f5}
+.room .sline{margin-top:4px;font-size:11px;font-weight:550;color:#5b7085;text-align:right;max-width:130px}.values{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:17px 0 14px}
+.val{font-size:30px;font-weight:820;letter-spacing:-1px;color:#203348;line-height:1.15}.unit{font-size:18px}.small{font-size:12px;color:#657c90}.hint{font-size:11px;color:#627a8f;line-height:1.5;min-height:17px}
+.controls{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:9px;align-items:center;margin-top:12px}
+.miniSeg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;border:1px solid #d3e0eb;background:#edf3f8;border-radius:11px;padding:3px}
+.miniSeg button{border:none;background:transparent;border-radius:8px;min-height:37px;font-weight:850;font-size:12px;color:#65788a;padding:0}
+.miniSeg button.active{background:#fff;color:#244d6f;box-shadow:0 2px 6px #1237}
+.settings{border:1px solid #cbd9e6;background:#fff;color:#345e80;padding:0 8px;min-height:43px;border-radius:12px;font-weight:750;font-size:13px}
+.foot{color:#71869a;font-size:11px;text-align:center;line-height:1.6;margin-top:12px}.warn{color:#9b4c42}
+#toast{position:fixed;left:50%;bottom:25px;transform:translateX(-50%);padding:12px 16px;border-radius:13px;background:#1e3447;color:#fff;z-index:20;max-width:min(92vw,390px);font-size:13px;line-height:1.5;display:none;box-shadow:0 4px 24px #0004}#toast.show{display:block}
+.overlay{position:fixed;inset:0;background:#2033477d;z-index:10;display:none;align-items:flex-end;justify-content:center}
+.overlay.show{display:flex}.sheet{background:#fff;border-radius:23px 23px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));width:min(100%,470px);max-height:92vh;overflow:auto;overscroll-behavior:contain;box-shadow:0 -7px 30px #1233}
+.sheethead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}.sheet h2{font-size:19px;margin:3px 0}.x{border:none;background:#eff4f8;border-radius:11px;width:36px;height:36px;font-size:20px}
+.sectionLabel{color:#5b7087;font-size:12px;font-weight:800;margin:15px 0 8px}.choices{display:grid;gap:6px}.choices.days{grid-template-columns:repeat(7,minmax(0,1fr))}.choices.rooms{grid-template-columns:repeat(3,minmax(0,1fr))}
+.choices button{min-height:38px;border:1px solid #d6e2ec;background:#f4f8fb;color:#536c81;border-radius:10px;padding:5px 2px;font-size:12px;font-weight:750;white-space:nowrap}
+.choices button.chosen{background:#315f87;color:white;border-color:#315f87}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.tinybutton{border:0;background:none;color:#2e75a3;font-weight:750;font-size:12px;padding:5px}
+.pickTabs{display:flex;gap:5px;background:#f1f5f9;border-radius:12px;padding:5px;margin-top:11px}.pickTabs button{flex:1;border:0;border-radius:9px;background:transparent;padding:11px 3px;font-size:12px;font-weight:750;color:#627c92}
+.pickTabs button.active{background:#fff;color:#224b70;box-shadow:0 1px 6px #1832}.picker{display:flex;justify-content:center;align-items:center;height:190px;gap:8px;position:relative;overflow:hidden;margin:2px 0}
+.picker:before,.picker:after{content:"";position:absolute;left:0;right:0;height:60px;pointer-events:none;z-index:2}.picker:before{top:0;background:linear-gradient(white,transparent)}.picker:after{bottom:0;background:linear-gradient(transparent,white)}
+.band{height:42px;position:absolute;left:5%;right:5%;top:74px;pointer-events:none;background:#eaf3fb;border:1px solid #d4e5f3;border-radius:10px;z-index:0}
+.wheel{width:78px;height:190px;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;z-index:1}.wheel::-webkit-scrollbar{display:none}.wheel:before,.wheel:after{content:"";display:block;height:74px}
+.wheel button{height:42px;width:100%;display:block;border:0;background:transparent;scroll-snap-align:center;color:#73869a;font-size:20px;font-weight:650}.wheel button.selected{color:#223e5b;font-weight:900}.colon{font-size:23px;font-weight:850;z-index:1}
+.save{width:100%;border:0;border-radius:13px;background:#28668e;color:#fff;font-weight:850;font-size:15px;min-height:49px;margin-top:12px}.save:disabled,.segments button:disabled,.weeklyLauncher:disabled{opacity:.6}.miniCheckbox{display:flex;gap:8px;align-items:center;font-size:13px;color:#38556d}
+@media(min-width:700px){.overlay{align-items:center}.sheet{border-radius:23px;max-height:85vh}}
+
+/* v3.4: Temperature history stays off-screen until requested. */
+.tempTap{display:block;width:100%;text-align:left;padding:0;border:0;background:transparent;border-radius:10px;color:inherit;cursor:pointer;min-height:58px}
+.tempTap:focus-visible{outline:2px solid #3573a3;outline-offset:3px}
+.tempTap .small:after{content:"  ›";color:#397cac;font-size:17px;font-weight:900;vertical-align:-1px}
+.tempTap .val{border-bottom:1px dashed #a9c0d2;display:inline-block}
+.chartSheet{background:#fff;border-radius:23px 23px 0 0;padding:17px 15px calc(22px + env(safe-area-inset-bottom));width:min(100%,470px);max-height:82vh;overflow-y:auto;box-shadow:0 -7px 30px #1233}
+.chartSub{font-size:12px;color:#70859b;margin:-2px 0 14px}
+.chartBox{border:1px solid #e0e8f0;border-radius:15px;padding:8px;background:#fbfdff;min-height:222px}
+#tempChart{width:100%;height:218px;display:block}
+#chartStatus{font-size:12px;color:#667c90;text-align:center;line-height:1.55;margin:10px 0 0}
+@media(min-width:700px){.chartSheet{border-radius:23px;max-height:85vh}}
+
+/* v3.4: read-only weekly program overview and room-specific saved schedule */
+.weeklyLauncher{width:100%;border:1px solid #c9d9e8;border-radius:16px;padding:15px 17px;background:#fff;color:#315c7f;font-size:15px;font-weight:820;text-align:center;box-shadow:0 4px 18px #21354b0b;margin:0 0 13px}
+.weeklyLauncher:focus-visible{outline:2px solid #3978a9;outline-offset:3px}
+.savedWeek{border:1px solid #dce8f2;border-radius:14px;padding:11px 10px;background:#f9fcff;margin:10px 0 13px}
+.savedWeekHeader{font-size:12px;color:#42647e;font-weight:800;margin:0 0 8px}
+.savedWeekScroll{max-height:196px;overflow:auto;overscroll-behavior:contain}
+.weeklyRoom{background:#fff;border:1px solid #d8e4ed;border-radius:14px;margin:0 0 12px;padding:10px 10px 7px}
+.weeklyRoomTitle{font-size:15px;font-weight:850;margin:0 0 7px;color:#24435d}
+.weeklyRows{display:grid;grid-template-columns:1fr;gap:0}
+.weeklyDay{display:grid;grid-template-columns:42px minmax(0,1fr);align-items:center;gap:7px;border-top:1px solid #edf1f5;padding:6px 1px;min-width:0}
+.weeklyDay:first-child{border-top:0}
+.weeklyDayName{font-size:11px;color:#5a7285;font-weight:850}
+.weeklySlots{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+.weeklyTag{display:inline-block;border-radius:7px;padding:4px 6px;background:#e8f4f8;color:#285774;font-size:10.5px;font-weight:760;line-height:1.3;white-space:normal}
+.weeklyTag.disabled{background:#f1f3f6;color:#8994a1;font-weight:600}
+.weeklyEmpty{font-size:12px;color:#8294a4;padding:10px}
+.weeklySummarySheet{background:#f6f9fc;border-radius:23px 23px 0 0;padding:16px 15px calc(20px + env(safe-area-inset-bottom));width:min(100%,470px);max-height:92vh;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 -7px 30px #1233}
+.weeklySummarySheet .weeklyRoom{box-shadow:0 2px 9px #1231}
+.weeklyHelp{font-size:11px;color:#698096;margin:8px 0 11px;line-height:1.5}
+@media(min-width:700px){.weeklySummarySheet{border-radius:23px;max-height:85vh}}
+
+/* v3.5: iPhone PWA touch responsiveness. Buttons keep their DOM identity. */
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:active{filter:brightness(.96);transform:scale(.985)}
+.miniSeg button{min-height:44px}
+.choices button{min-height:44px}
+.x{width:44px;height:44px}
+.tinybutton{min-height:44px;padding:8px 6px}
+/* v3.9: read-only source age and AUTO stop diagnosis */
+.readingAge{font-size:11px;color:#5b7085;margin-top:6px;min-height:15px}
+.readingAge.stale{color:#a44f3c;font-weight:780}
+.diagPanel{padding:0;margin-bottom:13px}#clock{font-variant-numeric:tabular-nums}
+.diagPanel summary{list-style:none;cursor:pointer;padding:14px 16px;color:#315b7e;font-size:13px;font-weight:800}
+.diagPanel summary::-webkit-details-marker{display:none}.diagPanel summary:after{content:"⌄";float:right}
+.diagPanel[open] summary:after{content:"⌃"}
+.diagBody{border-top:1px solid #e2eaf1;padding:12px 16px 15px;background:#fbfdff}
+.diagGrid{display:grid;grid-template-columns:112px minmax(0,1fr);column-gap:12px;row-gap:9px;line-height:1.5;font-size:12px}
+.diagKey{color:#6b8296}.diagVal{color:#2b4960;overflow-wrap:anywhere;font-weight:680}
+.diagVal.warning{color:#a64b32}.diagHint{font-size:11px;color:#687f92;line-height:1.5;margin-top:10px}
+
+/* v3.12: Fail-closed display. This panel is visible BEFORE JS and survives cached-page restoration. */
+#connectionGuard{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:1001;background:#172a3cf5;padding:22px;color:#fff}
+#connectionGuard.hidden{display:none}
+#connectionGuard .guardCard{width:min(100%,430px);background:#fff;color:#1b3045;border-radius:22px;padding:26px 22px;box-shadow:0 20px 65px #0005;text-align:center}
+#guardIcon{font-size:42px;margin-bottom:8px}
+#guardTitle{font-size:23px;font-weight:850;line-height:1.2;margin:0 0 12px}
+#guardMessage{font-size:14px;line-height:1.6;color:#52657a;margin:0 0 15px}
+#connectionGuard .guardWarning{background:#fff2e7;border:1px solid #f4d2b4;border-radius:12px;color:#8d4b1f;padding:11px;font-size:12px;line-height:1.5;text-align:left}
+#guardRetry{border:0;border-radius:12px;min-height:47px;background:#28668e;color:#fff;font-weight:800;padding:0 17px;margin-top:18px;width:100%}
+
+.mqttCard{padding:14px 16px}.mqttRow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:#526b83}.mqttRow strong{color:#315b7e}.mqttRow strong.live{color:#25815a}.mqttRow strong.warning{color:#a64b32}
+.mqttCard details summary{cursor:pointer;font-size:13px;font-weight:700;margin:8px 0}.mqttCard label{font-size:12px;color:#526b83;font-weight:700;display:block;margin-top:9px}
+.mqttCard input{width:100%;margin:5px 0 0;border:1px solid #d0deea;background:#f8fbff;border-radius:10px;padding:11px;font:inherit;color:#203348}
+.mqttActions{display:flex;gap:8px;margin-top:12px}.mqttActions button{flex:1;border:none;border-radius:10px;min-height:40px;background:#28668e;color:#fff;font-weight:750}.mqttActions button+button{background:#edf2f7;color:#315b7e}.mqttActions button:disabled{opacity:.45}
+button:disabled{cursor:default}button.readonly{opacity:.87;pointer-events:none}.readOnlyNote{font-size:11px;color:#718399;margin-top:10px}.miniSeg button:disabled{opacity:1}.mqttMessage{font-size:12px;color:#718399;margin-top:8px;line-height:1.5}
+</style></head><body>
+<main><div class="head"><div><h1>Ev Isıtma</h1><div class="subtitle">3 oda · MQTT izleme <span id="clock"></span></div></div><a href="./ble_legacy.html">BLE arşiv</a></div>
+<section class="card mqttCard">
+<div class="mqttRow"><span>MQTT bağlantısı</span><strong id="mqttState" role="status">Bağlı değil</strong></div>
+<div class="mqttRow"><span>WOL Gateway</span><strong id="wolState">—</strong></div>
+<div class="mqttRow"><span>CC1101 C3</span><strong id="c3State">—</strong></div>
+<div class="mqttRow"><span>Son telemetri</span><strong id="telemetryAge">—</strong></div>
+<details id="mqttSettings" open><summary>MQTT bağlantı ayarları</summary>
+<form id="mqttForm"><label for="username">Kullanıcı adı</label><input id="username" autocomplete="username" required>
+<label for="password">Şifre</label><input id="password" type="password" autocomplete="current-password" required><div class="mqttActions"><button id="connect" type="submit">Bağlan</button><button id="disconnect" type="button" disabled>Bağlantıyı kes</button></div></form></details>
+<div class="mqttMessage" id="mqttMessage" aria-live="polite">WOL telemetrisi bekleniyor. İlk sürüm yalnızca izleme yapar.</div></section>
+<section class="card mode"><label>ÇALIŞMA MODU</label><div class="segments"><button type="button" id="legacyBtn" disabled class="readonly">LEGACY</button><button type="button" id="autoBtn" disabled class="readonly">OTOMATİK</button></div><div class="modeNote" id="modeNote">C3 telemetrisi bekleniyor…</div></section>
+<div id="rooms"></div>
+<section class="card diagPanel"><details id="diagDetails"><summary>Bağlantı ve LEGACY tanılama</summary>
+<div class="diagBody"><div class="diagGrid">
+<div class="diagKey">BA03 yedek OFF</div><div class="diagVal" id="dBa03Backup">—</div>
+<div class="diagKey">BA03 20ms yanıtı</div><div class="diagVal" id="dBa03Offset">—</div>
+<div class="diagKey">C3 mesh AP</div><div class="diagVal" id="dMeshAp">—</div>
+<div class="diagKey">Mesh seçimi</div><div class="diagVal" id="dMeshChoice">—</div>
+<div class="diagKey">Son LEGACY</div><div class="diagVal" id="dStop">—</div>
+<div class="diagKey">Geçişte ölçüm yaşı</div><div class="diagVal" id="dStopAge">—</div>
+<div class="diagKey">Geçişte kaynak</div><div class="diagVal" id="dStopCause">—</div>
+<div class="diagKey">HTTP 200 yaşı</div><div class="diagVal" id="dHttp">—</div>
+<div class="diagKey">Geçerli HTTP</div><div class="diagVal" id="dValidHttp">—</div>
+<div class="diagKey">Son HTTP denemesi</div><div class="diagVal" id="dLastPoll">—</div>
+<div class="diagKey">Son yeni BLE seq</div><div class="diagVal" id="dSeq">—</div>
+<div class="diagKey">Ölçüm yaşı</div><div class="diagVal" id="dSample">—</div>
+<div class="diagKey">Sorgu özeti</div><div class="diagVal" id="dPoll">—</div>
+<div class="diagKey">Son S3 durumu</div><div class="diagVal" id="dCat">—</div>
+<div class="diagKey">Son HTTP hatası</div><div class="diagVal" id="dHttpErr">—</div>
+</div><div class="diagHint">Ölçüm yaşı BLE sensörün gerçek ölçüm zamanına göredir. HTTP 200, C3'ün S3'e eriştiğini; yeni seq ise S3'ten farklı bir ölçüm geldiğini gösterir. Kaynak tahmini kesin teşhis değildir. 130 sn güvenlik sınırı değişmedi.</div></div></details></section>
+<button type="button" class="weeklyLauncher" id="weeklyLauncher" disabled>Haftalık Program</button>
+<div class="foot">Yalnızca izleme: mod, hedef ve RF komutları bu sayfadan değiştirilemez. 20 ms yanıt hedefi ve son RF durumu ACK değildir.<br>Koyu renk: ilgili ON/OFF RF komutu gönderildi. Açık renk: talep bekliyor.<br>Alıcılardan ACK gelmediği için fiziksel röle durumu kesin olarak bilinmez.</div>
 </main>
-<script>
-'use strict';
-const SERVICE = 0x181A;
-const DATA = '7e2a0001-83f6-4b71-9c43-123456789abc';
-const $ = id => document.getElementById(id);
-let device = null, characteristic = null, busy = false, count = 0;
-const history = [];
-function status(message, live=false){ $('status').textContent=message; $('dot').classList.toggle('live',live); $('connect').disabled=busy||live; $('disconnect').disabled=!live; }
-function log(message){ $('log').textContent=message; }
-function decoded(view){ return new TextDecoder('utf-8').decode(new Uint8Array(view.buffer, view.byteOffset, view.byteLength)); }
-function parseAndShow(view){
-  const text=decoded(view);
-  const m=/T=\s*(-?\d+(?:\.\d+)?)\s*;\s*H=\s*(-?\d+(?:\.\d+)?)/i.exec(text);
-  if(!m){log('Beklenmeyen veri: '+text);return;}
-  const t=Number(m[1]),h=Number(m[2]);
-  if(!Number.isFinite(t)||!Number.isFinite(h))return;
-  $('temp').textContent=t.toFixed(1);
-  $('humid').textContent=h.toFixed(1);
-  $('stamp').textContent=new Date().toLocaleTimeString('tr-TR');
-  $('count').textContent=String(++count);
-  history.push(t);if(history.length>60)history.shift();draw();log('Son BLE verisi: '+text);
-}
-function notify(event){parseAndShow(event.target.value);}
-function disconnected(){
-  if(characteristic){try{characteristic.removeEventListener('characteristicvaluechanged',notify);}catch(e){}}
-  characteristic=null;busy=false;status('Bağlantı kesildi');log('Tekrar bağlanmak için Bluetooth’a bağlan düğmesine dokun.');
-}
-async function connect(){
-  if(!window.isSecureContext){log('Web Bluetooth için HTTPS adresinden açın.');return;}
-  if(!navigator.bluetooth){log('Web Bluetooth bulunamadı. Safari’de Beacio eklentisini etkinleştirin ve site iznini verin.');return;}
-  busy=true;status('Cihaz aranıyor…');$('connect').disabled=true;
-  try{
-    // User gesture starts the Bluetooth chooser.
-    device=await navigator.bluetooth.requestDevice({filters:[{name:'SHT30-C3'}],optionalServices:[SERVICE]});
-    device.addEventListener('gattserverdisconnected',disconnected);
-    $('device').textContent=device.name||'SHT30-C3';
-    status('Bağlantı kuruluyor…');
-    const server=await device.gatt.connect();
-    const service=await server.getPrimaryService(SERVICE);
-    characteristic=await service.getCharacteristic(DATA);
-    characteristic.addEventListener('characteristicvaluechanged',notify);
-    await characteristic.startNotifications();
-    try {parseAndShow(await characteristic.readValue());}catch(err){log('İlk veri bekleniyor: '+err.message);}
-    busy=false;status('Bağlı · Canlı ölçüm',true);
-  }catch(err){busy=false;status('Bağlantı bekleniyor');log('BLE bağlantısı: '+(err?.message||String(err)));}
-}
-function disconnect(){if(device?.gatt?.connected)device.gatt.disconnect();else disconnected();}
-function draw(){
- const canvas=$('plot'),r=canvas.getBoundingClientRect(),ratio=window.devicePixelRatio||1;
- canvas.width=Math.max(1,Math.round(r.width*ratio));canvas.height=Math.max(1,Math.round(r.height*ratio));
- const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);const w=r.width,hh=r.height;
- ctx.clearRect(0,0,w,hh);ctx.strokeStyle='#2d4764';ctx.lineWidth=1;
- for(let i=0;i<4;i++){let y=10+i*(hh-20)/3;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
- if(!history.length)return;
- const min=Math.min(...history),max=Math.max(...history),padding=Math.max(0.4,(max-min)*0.3),lo=min-padding,hi=max+padding;
- ctx.strokeStyle='#58b8ff';ctx.lineWidth=2.5;ctx.lineJoin='round';ctx.beginPath();
- history.forEach((v,i)=>{let x=history.length===1?w/2:(i/(history.length-1))*(w-4)+2;let y=10+(hi-v)/(hi-lo)*(hh-20);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.stroke();
- ctx.fillStyle='#b8c9df';ctx.font='11px -apple-system,sans-serif';ctx.fillText(max.toFixed(1)+'°',6,12);ctx.fillText(min.toFixed(1)+'°',6,hh-3);
-}
-$('connect').addEventListener('click',connect);
-$('disconnect').addEventListener('click',disconnect);
-window.addEventListener('resize',draw);draw();
-if(!window.isSecureContext)log('Bu sayfayı HTTPS üzerinde yayınlayın; file:// ile bağlantı garanti edilmez.');
-else if(!navigator.bluetooth)log('Beacio eklentisini Safari’de etkinleştirip site izni verin.');
-</script>
-</body>
-</html>
+<div class="overlay" id="weeklyOverlay"><section class="weeklySummarySheet" role="dialog" aria-modal="true" aria-labelledby="weeklyTitle">
+<div class="sheethead"><div><div class="micro">TÜM ODALARIN KAYITLI PROGRAMI</div><h2 id="weeklyTitle">Haftalık Program</h2></div><button class="x" type="button" id="closeWeekly" aria-label="Kapat">×</button></div>
+<div class="weeklyHelp">Her oda için Pazartesi–Pazar, iki zaman dilimi ve hedef sıcaklıklar. Mevcut kayıtlı program yalnızca okunur.</div>
+<div id="weeklyOverview"></div>
+</section></div>
+<div class="overlay" id="chartOverlay"><section class="chartSheet" role="dialog" aria-modal="true" aria-labelledby="chartTitle">
+<div class="sheethead"><div><div class="micro">SON 2 SAAT · ODA SICAKLIĞI</div><h2 id="chartTitle">EF</h2></div><button class="x" type="button" id="closeChart" aria-label="Grafiği kapat">×</button></div>
+<p class="chartSub" id="chartSub">Bu tarayıcı oturumunda alınan MQTT ölçümleri</p>
+<div class="chartBox"><canvas id="tempChart" role="img" aria-label="Son iki saatin oda sıcaklık grafiği"></canvas></div>
+<div id="chartStatus">Grafik hazırlanıyor…</div>
+</section></div>
+<script src="./mqtt-wss.js"></script><script src="./app.js"></script></body></html>
