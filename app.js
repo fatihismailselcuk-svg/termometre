@@ -106,7 +106,8 @@ function ingest(topic,payload,meta={}){
  render();if(chartRoom>=0&&verifiedConnection())drawTemperature(history[chartRoom]);
 }
 // The broker validates the password. Never embed the real password in GitHub Pages.
-let gateUnlocked=false, loginTimer=null;
+const AUTO_LOGIN_DELAY_MS=3000;
+let gateUnlocked=false, loginTimer=null, autoLoginTimer=null;
 function readRememberedPassword(){try{return localStorage.getItem(REMEMBER_PASSWORD_KEY)||'';}catch{return '';}}
 function rememberPassword(password){try{localStorage.setItem(REMEMBER_PASSWORD_KEY,password);return readRememberedPassword()===password;}catch{return false;}}
 function forgetRememberedPassword(){try{localStorage.removeItem(REMEMBER_PASSWORD_KEY);return !readRememberedPassword();}catch{return false;}}
@@ -129,8 +130,14 @@ function showApp(){
  gateUnlocked=true;$('loginGate').hidden=true;$('app').hidden=false;
  $('loginPassword').value='';gateMessage('');$('mqttSettings').open=false;
 }
+function cancelAutoLogin(){clearTimeout(autoLoginTimer);autoLoginTimer=null;}
+function scheduleRememberedLogin(){
+ if(client||autoLoginTimer!==null||!readRememberedPassword())return;
+ refreshGate();gateMessage('Kayıtlı şifre ile 3 saniye sonra bağlanılıyor…');
+ autoLoginTimer=setTimeout(()=>{autoLoginTimer=null;const password=readRememberedPassword();if(password)connectPassword(password);else showGate('Kayıtlı şifre silindi.');},AUTO_LOGIN_DELAY_MS);
+}
 function resetConnection(){
- clearTimeout(loginTimer);loginTimer=null;
+ cancelAutoLogin();clearTimeout(loginTimer);loginTimer=null;
  const old=client;client=null;old?.stop();connected=false;subscribed=false;snapshot=null;gateway=null;
  history.forEach(h=>h.length=0);
  closeOverlay('weeklyOverlay');closeOverlay('chartOverlay');render();
@@ -143,6 +150,7 @@ function forgetAndLock(){
 }
 function connectPassword(password){
  if(client||!password)return;
+ cancelAutoLogin();
  refreshGate(true);gateMessage('Güvenli MQTT bağlantısı kuruluyor…');
  try{
  const instance=new MqttWssClient({url:BROKER,username:USERNAME,password,clientId:'thermo-web-'+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join(''),
@@ -185,17 +193,17 @@ $('disconnect').onclick=()=>disconnect();
 $('forgetPassword').onclick=forgetAndLock;
 $('forgetInApp').onclick=forgetAndLock;
 window.addEventListener('storage',e=>{if(e.key===REMEMBER_PASSWORD_KEY||e.key===null){
- if(!readRememberedPassword()&&gateUnlocked)disconnect('Kayıtlı şifre silindi.');
+ if(!readRememberedPassword()&&(gateUnlocked||autoLoginTimer!==null))disconnect('Kayıtlı şifre silindi.');
  else if(!client)refreshGate();
 }});
 $('weeklyLauncher').onclick=()=>{if(!verifiedConnection())return;renderSavedWeek($('weeklyOverview'),[0,1,2]);openOverlay('weeklyOverlay');};
 $('closeWeekly').onclick=()=>closeOverlay('weeklyOverlay');$('closeChart').onclick=()=>closeOverlay('chartOverlay');
 for(const id of ['weeklyOverlay','chartOverlay'])$(id).onclick=e=>{if(e.target===$(id))closeOverlay(id);};
 window.addEventListener('offline',()=>{if(!gateUnlocked){disconnect('Tarayıcı çevrimdışı.',true);return;}client?.stop();connected=false;subscribed=false;snapshot=null;gateway=null;msg('Tarayıcı çevrimdışı.');render();});
-window.addEventListener('online',()=>{if(client&&!client.running){msg('MQTT yeniden bağlanıyor…');client.start();}else if(!client&&readRememberedPassword())connectPassword(readRememberedPassword());});
+window.addEventListener('online',()=>{if(client&&!client.running){msg('MQTT yeniden bağlanıyor…');client.start();}else if(!client&&readRememberedPassword())scheduleRememberedLogin();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render();});
 initRooms();render();setInterval(render,1000);
-refreshGate();if(readRememberedPassword())connectPassword(readRememberedPassword());
+refreshGate();scheduleRememberedLogin();
 function renderSavedWeek(container,indices){
  container.textContent='';
  if(!data?.rooms){let p=document.createElement('p');p.className='weeklyEmpty';p.textContent='C3 programı henüz okunamadı.';container.appendChild(p);return}
