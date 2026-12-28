@@ -1,10 +1,12 @@
-# Ev Isıtma – MQTT izleme v0.1
+# Ev Isıtma – MQTT izleme v0.2
 
 `index.html` CC1101 v3.12 /app görünümünün salt okunur MQTT uyarlamasıdır. `ble_legacy.html` önceki doğrudan BLE sayfasının değiştirilmemiş arşividir.
 
 ## Bağlantı
 - Mevcut EMQX WSS brokerı, MQTT 3.1.1.
-- Kullanıcı adı ve parola kullanıcı tarafından girilir. Sayfa bunları kalıcı olarak saklamaz. Abonelik ile sınırlı bir MQTT hesabı kullanılmalıdır.
+- Açılışta yalnızca MQTT şifresi sorulur. Kullanıcı adı `termometre_aile` olarak sabittir; bu hesabın EMQX üzerinde oluşturulması ve yalnızca aşağıda belirtilen iki durum konusuna abone olma izni verilmesi gerekir.
+- Şifre GitHub kaynaklarına yazılmaz. Başarılı MQTT bağlantısı ve konu aboneliğinden sonra tarayıcının `localStorage` alanına kaydedilir; sonraki ziyaretlerde otomatik bağlantı kurulur. Ortak cihazlarda **Kayıtlı şifreyi unut** kullanılmalıdır. Tarayıcı depolaması engellenirse yeniden şifre girilmesi gerekebilir.
+- GitHub Pages arayüzü statiktir; gerçek erişim denetimi broker hesabı ve MQTT konu izinleriyle sağlanır. Tarayıcıda saklanan şifre şifrelenmiş değildir.
 - C3 ve WOL firmware değişiklikleri bu web sürümünde yoktur. WOL telemetri yayını hazır olana kadar canlı değerler gösterilmez.
 - Mod, RF, hedef ve program değiştirme işlemi yoktur. UI hiçbir MQTT komutu yayınlamaz.
 - Sıcaklık grafiği yalnızca sayfa açıkken alınan geçerli örnekleri (en çok son iki saat) içerir; S3'ün flash geçmişi değildir.

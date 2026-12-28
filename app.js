@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id), NAMES=['EF','Oğlanlar','Kınalı'], DAYS=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
 const BROKER='wss://mfc1e7d3.ala.us-east-1.emqxsl.com:8084/mqtt';
+const USERNAME='termometre_aile', REMEMBER_PASSWORD_KEY='termometre_mqtt_password_v1';
 const STATUS_TOPIC='ev/termometre/cc1101/status', GATEWAY_TOPIC='ev/termometre/gateway/status';
 const LIVE_MS=20000, SENSOR_STALE_MS=130000;
 let client=null, connected=false, subscribed=false, snapshot=null, gateway=null, data=null, statusRxAt=0, chartRoom=-1;
@@ -104,27 +105,97 @@ function ingest(topic,payload,meta={}){
  }
  render();if(chartRoom>=0&&verifiedConnection())drawTemperature(history[chartRoom]);
 }
-function disconnect(){
- const old=client;client=null;old?.stop();connected=false;subscribed=false;snapshot=null;gateway=null;history.forEach(h=>h.length=0);$('connect').disabled=false;$('disconnect').disabled=true;$('mqttSettings').open=true;msg('MQTT bağlantısı kapalı.');render();
+// The broker validates the password. Never embed the real password in GitHub Pages.
+let gateUnlocked=false, loginTimer=null;
+function readRememberedPassword(){try{return localStorage.getItem(REMEMBER_PASSWORD_KEY)||'';}catch{return '';}}
+function rememberPassword(password){try{localStorage.setItem(REMEMBER_PASSWORD_KEY,password);return readRememberedPassword()===password;}catch{return false;}}
+function forgetRememberedPassword(){try{localStorage.removeItem(REMEMBER_PASSWORD_KEY);return !readRememberedPassword();}catch{return false;}}
+function gateMessage(text,error=false){$('loginMessage').textContent=text;$('loginMessage').classList.toggle('error',error);}
+function refreshGate(busy=false){
+ const remembered=!!readRememberedPassword();
+ $('passwordRow').hidden=remembered;
+ $('loginPassword').required=!remembered;
+ $('loginPassword').disabled=busy;
+ $('loginSubmit').disabled=busy;
+ $('loginSubmit').textContent=busy?'Bağlanıyor…':remembered?'Bağlan':'Giriş Yap';
+ $('forgetPassword').hidden=!remembered;
+ $('forgetPassword').disabled=busy;
 }
-$('mqttForm').onsubmit=e=>{
- e.preventDefault();disconnect();const username=$('username').value.trim(),password=$('password').value;if(!username||!password)return;
- const instance=new MqttWssClient({url:BROKER,username,password,clientId:'thermo-web-'+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join(''),
-  onConnect(){if(client!==instance)return;connected=true;subscribed=false;snapshot=null;gateway=null;instance.subscribe([STATUS_TOPIC,GATEWAY_TOPIC],ok=>{if(client!==instance)return;subscribed=ok;msg(ok?'Bağlandı. Canlı WOL telemetrisi bekleniyor.':'MQTT konu aboneliği reddedildi.');if(ok)$('mqttSettings').open=false;render();});render();},
-  onDisconnect(reason){if(client!==instance)return;connected=false;subscribed=false;snapshot=null;gateway=null;msg(reason);if(!instance.running){$('connect').disabled=false;$('disconnect').disabled=true;$('mqttSettings').open=true;}render();},
-  onError(reason){if(client===instance)msg(reason);},
-  onMessage(topic,payload,meta){if(client===instance)ingest(topic,payload,meta);}
+function showGate(text='',error=false){
+ gateUnlocked=false;$('app').hidden=true;$('loginGate').hidden=false;
+ $('loginPassword').value='';refreshGate();gateMessage(text,error);
+}
+function showApp(){
+ gateUnlocked=true;$('loginGate').hidden=true;$('app').hidden=false;
+ $('loginPassword').value='';gateMessage('');$('mqttSettings').open=false;
+}
+function resetConnection(){
+ clearTimeout(loginTimer);loginTimer=null;
+ const old=client;client=null;old?.stop();connected=false;subscribed=false;snapshot=null;gateway=null;
+ history.forEach(h=>h.length=0);
+ closeOverlay('weeklyOverlay');closeOverlay('chartOverlay');render();
+}
+function disconnect(text='MQTT bağlantısı kapalı.',error=false){
+ resetConnection();msg(text);showGate(text,error);
+}
+function forgetAndLock(){
+ const removed=forgetRememberedPassword();disconnect(removed?'Kayıtlı şifre silindi.':'Şifre silinemedi. Tarayıcıdan site verilerini temizleyin.',!removed);
+}
+function connectPassword(password){
+ if(client||!password)return;
+ refreshGate(true);gateMessage('Güvenli MQTT bağlantısı kuruluyor…');
+ try{
+ const instance=new MqttWssClient({url:BROKER,username:USERNAME,password,clientId:'thermo-web-'+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join(''),
+  onConnect(){
+   if(client!==instance)return;
+   connected=true;subscribed=false;snapshot=null;gateway=null;
+   instance.subscribe([STATUS_TOPIC,GATEWAY_TOPIC],ok=>{
+    if(client!==instance)return;
+    if(!ok){disconnect('MQTT konu aboneliği reddedildi. Hesap izinlerini kontrol edin.',true);return;}
+    clearTimeout(loginTimer);loginTimer=null;
+    subscribed=true;
+    if(!gateUnlocked){const saved=rememberPassword(password);showApp();msg(saved?'Bağlandı. Canlı WOL telemetrisi bekleniyor.':'Bağlandı. Tarayıcı şifreyi kaydedemedi.');}
+    else msg('Bağlandı. Canlı WOL telemetrisi bekleniyor.');
+    render();
+   });
+   render();
+  },
+  onDisconnect(reason){
+   if(client!==instance)return;
+   connected=false;subscribed=false;snapshot=null;gateway=null;
+   if(!gateUnlocked||!instance.running){disconnect(reason,true);return;}
+   msg(reason);render();
+  },
+  onError(reason){
+   if(client!==instance)return;
+   if(reason.includes('Kullanıcı adı veya şifre hatalı')||reason.includes('Yetkisiz bağlantı')){
+    if(readRememberedPassword()===password)forgetRememberedPassword();
+    disconnect('Şifre hatalı veya MQTT hesabı yetkisiz.',true);
+   }else if(!gateUnlocked){disconnect(reason,true);}
+   else msg(reason);
+  },
+  onMessage(topic,payload,meta){if(client===instance&&gateUnlocked&&subscribed)ingest(topic,payload,meta);}
  });
- client=instance;$('password').value='';$('connect').disabled=true;$('disconnect').disabled=false;msg('Güvenli MQTT bağlantısı kuruluyor…');instance.start();
-};
-$('disconnect').onclick=disconnect;
+ client=instance;loginTimer=setTimeout(()=>{if(client===instance&&!gateUnlocked)disconnect('MQTT giriş veya abonelik zaman aşımı. Tekrar deneyin.',true);},25000);
+ instance.start();
+ }catch(e){disconnect('MQTT bağlantısı başlatılamadı.',true);}
+}
+$('loginForm').onsubmit=e=>{e.preventDefault();connectPassword(readRememberedPassword()||$('loginPassword').value);};
+$('disconnect').onclick=()=>disconnect();
+$('forgetPassword').onclick=forgetAndLock;
+$('forgetInApp').onclick=forgetAndLock;
+window.addEventListener('storage',e=>{if(e.key===REMEMBER_PASSWORD_KEY||e.key===null){
+ if(!readRememberedPassword()&&gateUnlocked)disconnect('Kayıtlı şifre silindi.');
+ else if(!client)refreshGate();
+}});
 $('weeklyLauncher').onclick=()=>{if(!verifiedConnection())return;renderSavedWeek($('weeklyOverview'),[0,1,2]);openOverlay('weeklyOverlay');};
 $('closeWeekly').onclick=()=>closeOverlay('weeklyOverlay');$('closeChart').onclick=()=>closeOverlay('chartOverlay');
 for(const id of ['weeklyOverlay','chartOverlay'])$(id).onclick=e=>{if(e.target===$(id))closeOverlay(id);};
-window.addEventListener('offline',()=>{client?.stop();connected=false;subscribed=false;snapshot=null;gateway=null;msg('Tarayıcı çevrimdışı.');render();});
-window.addEventListener('online',()=>{if(client&&!client.running){msg('MQTT yeniden bağlanıyor…');client.start();}});
+window.addEventListener('offline',()=>{if(!gateUnlocked){disconnect('Tarayıcı çevrimdışı.',true);return;}client?.stop();connected=false;subscribed=false;snapshot=null;gateway=null;msg('Tarayıcı çevrimdışı.');render();});
+window.addEventListener('online',()=>{if(client&&!client.running){msg('MQTT yeniden bağlanıyor…');client.start();}else if(!client&&readRememberedPassword())connectPassword(readRememberedPassword());});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render();});
 initRooms();render();setInterval(render,1000);
+refreshGate();if(readRememberedPassword())connectPassword(readRememberedPassword());
 function renderSavedWeek(container,indices){
  container.textContent='';
  if(!data?.rooms){let p=document.createElement('p');p.className='weeklyEmpty';p.textContent='C3 programı henüz okunamadı.';container.appendChild(p);return}
