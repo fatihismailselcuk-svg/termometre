@@ -2,7 +2,7 @@ const vm=require('node:vm'), fs=require('node:fs'),assert=require('node:assert/s
 const nodes=new Map();
 const ctx={console,Date,Intl,Math,JSON,Number,Array,Map,document:{getElementById(id){if(!nodes.has(id))nodes.set(id,{onclick:null,addEventListener(){},classList:{toggle(){},add(){},remove(){}}});return nodes.get(id);},addEventListener(){},body:{style:{}}},window:{addEventListener(){}},setInterval(){},requestAnimationFrame(){}};
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync('app.js','utf8').replace('initRooms();render();setInterval(render,1000);','')+'\nrender=()=>{};',ctx);
+vm.runInContext(fs.readFileSync('app.js','utf8').replace('initRooms();initThermometers();render();setInterval(render,1000);','')+'\nrender=()=>{};',ctx);
 vm.runInContext(`connected=true;subscribed=true;globalThis.p={schema:1,observed_at:Date.now()/1000,c3_reachable:true,status:{fw:'v3.12',mode:'AUTO_RF',rooms:[0,1,2].map(i=>({sensor_ok:true,temp:24+i,temp_age_ms:2000}))}};ingest(STATUS_TOPIC,JSON.stringify(p),{retain:true})`,ctx);
 assert.equal(vm.runInContext('!!verifiedConnection()',ctx),false);
 vm.runInContext('ingest(STATUS_TOPIC,JSON.stringify(p),{retain:false})',ctx);

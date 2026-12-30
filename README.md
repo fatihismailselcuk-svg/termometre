@@ -1,25 +1,25 @@
-# Ev Isıtma – MQTT izleme v0.3
+# Ev Isıtma – MQTT izleme v0.4
 
-`index.html` CC1101 v3.12 /app görünümünün salt okunur MQTT uyarlamasıdır. `ble_legacy.html` önceki doğrudan BLE sayfasının değiştirilmemiş arşividir.
+`index.html` CC1101 v3.12 /app görünümünün salt okunur MQTT uyarlamasıdır. v0.4 mevcut arayüzü koruyarak dört BLE termometresini ayrı bir ID1–ID4 ölçüm bölümünde gösterir; oda eşlemesi varsayılmaz. `ble_legacy.html` önceki doğrudan BLE sayfasının değiştirilmemiş arşividir.
 
 ## Bağlantı
 - Mevcut EMQX WSS brokerı, MQTT 3.1.1.
 - Açılışta yalnızca MQTT şifresi sorulur. Kullanıcı adı `termometre_aile` olarak sabittir; bu hesabın EMQX üzerinde oluşturulması ve yalnızca aşağıda belirtilen iki durum konusuna abone olma izni verilmesi gerekir.
 - Şifre GitHub kaynaklarına yazılmaz. Başarılı MQTT bağlantısı ve konu aboneliğinden sonra tarayıcının `localStorage` alanına kaydedilir; sonraki ziyaretlerde 3 saniyelik bekleme sonunda otomatik bağlantı kurulur. Bu bekleme sırasında kayıtlı şifre unutulabilir veya Bağlan düğmesi ile hemen bağlantı başlatılabilir. Ortak cihazlarda **Kayıtlı şifreyi unut** kullanılmalıdır. Tarayıcı depolaması engellenirse yeniden şifre girilmesi gerekebilir.
 - GitHub Pages arayüzü statiktir; gerçek erişim denetimi broker hesabı ve MQTT konu izinleriyle sağlanır. Tarayıcıda saklanan şifre şifrelenmiş değildir.
-- C3 ve WOL firmware değişiklikleri bu web sürümünde yoktur. WOL telemetri yayını hazır olana kadar canlı değerler gösterilmez.
+- BLE termometre gösterimi WOL v1.3.14 veya uyumlu bir yayıncı gerektirir. CC1101 durum yayını gelene kadar mevcut oda kontrol/izleme kartları doğrulanmamış kalır.
 - Mod, RF, hedef ve program değiştirme işlemi yoktur. UI hiçbir MQTT komutu yayınlamaz.
 - Sıcaklık grafiği yalnızca sayfa açıkken alınan geçerli örnekleri (en çok son iki saat) içerir; S3'ün flash geçmişi değildir.
 - RF TX durumu röle/kombi geri bildirimi değildir.
 
 ## WOL → MQTT veri sözleşmesi (v1)
-WOL, yerel CC1101 GET /api/pilot/status (192.168.1.222) yanıtından 5 saniyede bir telemetri üretir. MQTT mesajının JSON `observed_at` alanı gerçek UTC Unix saniyesi olmalıdır. Bu arayüz cihazdan kontrol komutu beklemez.
+WOL v1.3.14, BLE Gateway ölçümlerini yaklaşık 30 saniyede bir yayınlar. Bu arayüz cihazdan kontrol komutu beklemez. CC1101 için ayrı telemetri sözleşmesi aşağıda korunmuştur.
 
 `ev/termometre/gateway/status`:
 
-    {"schema":1,"online":true,"observed_at":1798200000}
+    {"schema":1,"ts":1798200000,"source_online":true,"sensors":[{"id":1,"seen":true,"fresh":true,"temp":25.35,"rh":28.58,"battery_v":3.598,"rssi":-39,"age_s":8,"fw":"v2.4.1","target":"v2.4.1","fw_status":"match","fw_fresh":true},...]}
 
-Çevrimdışı LWT: `{"schema":1,"online":false}`. Çevrimiçi heartbeat 5 saniyede bir yayınlanır.
+Gerçek mesaj tam dört benzersiz sensör ID'si içerir (1–4). `ts` UTC Unix saniyesidir. Kaynak erişilemezse, mesaj 90 saniyeyi veya ölçüm yaşı 95 saniyeyi geçerse, yahut sensör görülmemiş/geçersizse ilgili ölçümler gösterilmez. Geçerli retained mesaj "Son kayıt" olarak işaretlenir; tek başına canlı WOL bağlantısını doğrulamaz. `battery_v:null` çizgi olarak gösterilir. Eski `{"schema":1,"online":true,"observed_at":1798200000}` heartbeat ve `{"schema":1,"online":false}` LWT biçimleri geriye dönük olarak kabul edilir.
 
 `ev/termometre/cc1101/status`:
 

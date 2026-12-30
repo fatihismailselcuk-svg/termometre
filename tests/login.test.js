@@ -1,6 +1,6 @@
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict'),crypto=require('node:crypto').webcrypto;
 const KEY='termometre_mqtt_password_v1', password='test-password';
-const source=fs.readFileSync('app.js','utf8').replace('initRooms();render();setInterval(render,1000);','render=()=>{};');
+const source=fs.readFileSync('app.js','utf8').replace('initRooms();initThermometers();render();setInterval(render,1000);','render=()=>{};');
 const html=fs.readFileSync('index.html','utf8');
 assert.match(html,/<div id="app" hidden>/);
 assert.match(html,/<input id="loginPassword" type="password"/);
