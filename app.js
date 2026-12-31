@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id), NAMES=['EF','Oğlanlar','Kınalı'], DA
 const BROKER='wss://mfc1e7d3.ala.us-east-1.emqxsl.com:8084/mqtt';
 const USERNAME='termometre_aile', REMEMBER_PASSWORD_KEY='termometre_mqtt_password_v1';
 const STATUS_TOPIC='ev/termometre/cc1101/status', GATEWAY_TOPIC='ev/termometre/gateway/status';
+const REQUEST_TOPIC='ev/termometre/telemetry/request', REQUEST_MS=10000, SESSION_MS=15*60*1000;
 const LIVE_MS=20000, SENSOR_STALE_MS=130000;
 const THERMO_PACKET_MAX_MS=90000, THERMO_SENSOR_MAX_MS=95000;
 let client=null, connected=false, subscribed=false, snapshot=null, gateway=null, thermoSnapshot=null, data=null, statusRxAt=0, chartRoom=-1;
@@ -112,6 +113,8 @@ function renderDiagnostics(){
  d('dPoll',(data.poll_ok??'—')+' başarılı / '+(data.poll_err??'—')+' hatalı');d('dCat',data.s3_last_poll_category||'—');d('dHttpErr',data.s3_last_http_error||'—');
 }
 function render(){
+ if(!checkSession())return;
+ $('sessionRemaining').textContent=gateUnlocked&&sessionDeadline?ageText(Math.max(0,sessionDeadline-Date.now())):'—';
  $('clock').textContent='· '+trDate();
  const live=!!verifiedConnection(),thermoLive=thermoPacketCurrent()&&!thermoSnapshot.retained;
  const wolOnline=connected&&subscribed&&!(gateway&&gateway.online===false)&&(thermoLive||recent(gateway)||recent(snapshot));
@@ -137,6 +140,7 @@ function ingest(topic,payload,meta={}){
    // Current WOL format supersedes legacy gateway status, including old LWT.
    if(thermoSnapshot&&x.ts===thermoSnapshot.ts&&!thermoSnapshot.retained&&retained)return;
    thermoSnapshot={...x,rxAt,retained};gateway=null;
+   if(!retained)msg('Canlı WOL telemetrisi alınıyor.');
    render();return;
   }
   if(typeof x.online!=='boolean')return;
@@ -158,11 +162,32 @@ function ingest(topic,payload,meta={}){
 // The broker validates the password. Never embed the real password in GitHub Pages.
 const AUTO_LOGIN_DELAY_MS=3000;
 let gateUnlocked=false, loginTimer=null, autoLoginTimer=null;
+let sessionDeadline=0, sessionTimer=null, sessionExpired=false;
+function checkSession(){
+ if(sessionExpired)return false;
+ if(sessionDeadline&&Date.now()>=sessionDeadline){
+  sessionExpired=true;
+  disconnect('15 dakikalık izleme süresi doldu. Yeniden izlemek için sayfayı kapatıp açın veya yenileyin.');
+  $('loginSubmit').disabled=true;$('loginPassword').disabled=true;$('forgetPassword').disabled=true;
+  try{window.close();}catch{}
+  return false;
+ }
+ return true;
+}
+function requestThermoTelemetry(){
+ if(!checkSession()||!gateUnlocked||!connected||!subscribed||!client)return;
+ const now=Math.floor(Date.now()/1000), end=Math.floor(sessionDeadline/1000);
+ if(end<=now)return;
+ const instance=client;
+ instance.publish(REQUEST_TOPIC,'view-v1:'+(document.hidden?'B':'V')+':'+now+':'+end)
+  .catch(()=>{if(client===instance&&checkSession())msg('Telemetri isteği onaylanamadı; yeniden denenecek.');});
+}
 function readRememberedPassword(){try{return localStorage.getItem(REMEMBER_PASSWORD_KEY)||'';}catch{return '';}}
 function rememberPassword(password){try{localStorage.setItem(REMEMBER_PASSWORD_KEY,password);return readRememberedPassword()===password;}catch{return false;}}
 function forgetRememberedPassword(){try{localStorage.removeItem(REMEMBER_PASSWORD_KEY);return !readRememberedPassword();}catch{return false;}}
 function gateMessage(text,error=false){$('loginMessage').textContent=text;$('loginMessage').classList.toggle('error',error);}
 function refreshGate(busy=false){
+ if(sessionExpired)return;
  const remembered=!!readRememberedPassword();
  $('passwordRow').hidden=remembered;
  $('loginPassword').required=!remembered;
@@ -177,17 +202,19 @@ function showGate(text='',error=false){
  $('loginPassword').value='';refreshGate();gateMessage(text,error);
 }
 function showApp(){
+ sessionDeadline=Date.now()+SESSION_MS;
+ clearTimeout(sessionTimer);sessionTimer=setTimeout(checkSession,SESSION_MS);
  gateUnlocked=true;$('loginGate').hidden=true;$('app').hidden=false;
  $('loginPassword').value='';gateMessage('');$('mqttSettings').open=false;
 }
 function cancelAutoLogin(){clearTimeout(autoLoginTimer);autoLoginTimer=null;}
 function scheduleRememberedLogin(){
- if(client||autoLoginTimer!==null||!readRememberedPassword())return;
+ if(sessionExpired||client||autoLoginTimer!==null||!readRememberedPassword())return;
  refreshGate();gateMessage('Kayıtlı şifre ile 3 saniye sonra bağlanılıyor…');
  autoLoginTimer=setTimeout(()=>{autoLoginTimer=null;const password=readRememberedPassword();if(password)connectPassword(password);else showGate('Kayıtlı şifre silindi.');},AUTO_LOGIN_DELAY_MS);
 }
 function resetConnection(){
- cancelAutoLogin();clearTimeout(loginTimer);loginTimer=null;
+ cancelAutoLogin();clearTimeout(loginTimer);loginTimer=null;clearTimeout(sessionTimer);sessionTimer=null;sessionDeadline=0;
  const old=client;client=null;old?.stop();connected=false;subscribed=false;snapshot=null;gateway=null;thermoSnapshot=null;
  history.forEach(h=>h.length=0);
  closeOverlay('weeklyOverlay');closeOverlay('chartOverlay');render();
@@ -199,22 +226,22 @@ function forgetAndLock(){
  const removed=forgetRememberedPassword();disconnect(removed?'Kayıtlı şifre silindi.':'Şifre silinemedi. Tarayıcıdan site verilerini temizleyin.',!removed);
 }
 function connectPassword(password){
- if(client||!password)return;
+ if(sessionExpired||client||!password)return;
  cancelAutoLogin();
  refreshGate(true);gateMessage('Güvenli MQTT bağlantısı kuruluyor…');
  try{
  const instance=new MqttWssClient({url:BROKER,username:USERNAME,password,clientId:'thermo-web-'+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join(''),
   onConnect(){
-   if(client!==instance)return;
+   if(client!==instance||!checkSession())return;
    connected=true;subscribed=false;snapshot=null;gateway=null;thermoSnapshot=null;
    instance.subscribe([STATUS_TOPIC,GATEWAY_TOPIC],ok=>{
-    if(client!==instance)return;
+    if(client!==instance||!checkSession())return;
     if(!ok){disconnect('MQTT konu aboneliği reddedildi. Hesap izinlerini kontrol edin.',true);return;}
     clearTimeout(loginTimer);loginTimer=null;
     subscribed=true;
     if(!gateUnlocked){const saved=rememberPassword(password);showApp();msg(saved?'Bağlandı. Canlı WOL telemetrisi bekleniyor.':'Bağlandı. Tarayıcı şifreyi kaydedemedi.');}
     else msg('Bağlandı. Canlı WOL telemetrisi bekleniyor.');
-    render();
+    requestThermoTelemetry();render();
    });
    render();
   },
@@ -232,7 +259,7 @@ function connectPassword(password){
    }else if(!gateUnlocked){disconnect(reason,true);}
    else msg(reason);
   },
-  onMessage(topic,payload,meta){if(client===instance&&gateUnlocked&&subscribed)ingest(topic,payload,meta);}
+  onMessage(topic,payload,meta){if(client===instance&&gateUnlocked&&subscribed&&checkSession())ingest(topic,payload,meta);}
  });
  client=instance;loginTimer=setTimeout(()=>{if(client===instance&&!gateUnlocked)disconnect('MQTT giriş veya abonelik zaman aşımı. Tekrar deneyin.',true);},25000);
  instance.start();
@@ -242,17 +269,19 @@ $('loginForm').onsubmit=e=>{e.preventDefault();connectPassword(readRememberedPas
 $('disconnect').onclick=()=>disconnect();
 $('forgetPassword').onclick=forgetAndLock;
 $('forgetInApp').onclick=forgetAndLock;
-window.addEventListener('storage',e=>{if(e.key===REMEMBER_PASSWORD_KEY||e.key===null){
+window.addEventListener('storage',e=>{if(sessionExpired)return;if(e.key===REMEMBER_PASSWORD_KEY||e.key===null){
  if(!readRememberedPassword()&&(gateUnlocked||autoLoginTimer!==null))disconnect('Kayıtlı şifre silindi.');
  else if(!client)refreshGate();
 }});
 $('weeklyLauncher').onclick=()=>{if(!verifiedConnection())return;renderSavedWeek($('weeklyOverview'),[0,1,2]);openOverlay('weeklyOverlay');};
 $('closeWeekly').onclick=()=>closeOverlay('weeklyOverlay');$('closeChart').onclick=()=>closeOverlay('chartOverlay');
 for(const id of ['weeklyOverlay','chartOverlay'])$(id).onclick=e=>{if(e.target===$(id))closeOverlay(id);};
-window.addEventListener('offline',()=>{if(!gateUnlocked){disconnect('Tarayıcı çevrimdışı.',true);return;}client?.stop();connected=false;subscribed=false;snapshot=null;gateway=null;thermoSnapshot=null;msg('Tarayıcı çevrimdışı.');render();});
-window.addEventListener('online',()=>{if(client&&!client.running){msg('MQTT yeniden bağlanıyor…');client.start();}else if(!client&&readRememberedPassword())scheduleRememberedLogin();});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)render();});
+window.addEventListener('offline',()=>{if(!checkSession())return;if(!gateUnlocked){disconnect('Tarayıcı çevrimdışı.',true);return;}client?.stop();connected=false;subscribed=false;snapshot=null;gateway=null;thermoSnapshot=null;msg('Tarayıcı çevrimdışı.');render();});
+window.addEventListener('online',()=>{if(!checkSession())return;if(client&&!client.running){msg('MQTT yeniden bağlanıyor…');client.start();}else if(!client&&readRememberedPassword())scheduleRememberedLogin();});
+document.addEventListener('visibilitychange',()=>{if(checkSession()){requestThermoTelemetry();if(!document.hidden)render();}});
+window.addEventListener('pageshow',()=>{if(checkSession())requestThermoTelemetry();});
 initRooms();initThermometers();render();setInterval(render,1000);
+setInterval(requestThermoTelemetry,REQUEST_MS);
 refreshGate();scheduleRememberedLogin();
 function renderSavedWeek(container,indices){
  container.textContent='';

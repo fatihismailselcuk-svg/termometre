@@ -1,19 +1,19 @@
-# Ev Isıtma – MQTT izleme v0.4
+# Ev Isıtma – MQTT izleme v0.5
 
 `index.html` CC1101 v3.12 /app görünümünün salt okunur MQTT uyarlamasıdır. v0.4 mevcut arayüzü koruyarak dört BLE termometresini ayrı bir ID1–ID4 ölçüm bölümünde gösterir; oda eşlemesi varsayılmaz. `ble_legacy.html` önceki doğrudan BLE sayfasının değiştirilmemiş arşividir.
 
 ## Bağlantı
 - Mevcut EMQX WSS brokerı, MQTT 3.1.1.
-- Açılışta yalnızca MQTT şifresi sorulur. Kullanıcı adı `termometre_aile` olarak sabittir; bu hesabın EMQX üzerinde oluşturulması ve yalnızca aşağıda belirtilen iki durum konusuna abone olma izni verilmesi gerekir.
+- Açılışta yalnızca MQTT şifresi sorulur. Kullanıcı adı `termometre_aile` olarak sabittir; bu hesabın EMQX üzerinde oluşturulması ve yalnızca aşağıda belirtilen iki durum konusuna abone olma ve yalnız telemetri istek konusuna yayın izni verilmesi gerekir.
 - Şifre GitHub kaynaklarına yazılmaz. Başarılı MQTT bağlantısı ve konu aboneliğinden sonra tarayıcının `localStorage` alanına kaydedilir; sonraki ziyaretlerde 3 saniyelik bekleme sonunda otomatik bağlantı kurulur. Bu bekleme sırasında kayıtlı şifre unutulabilir veya Bağlan düğmesi ile hemen bağlantı başlatılabilir. Ortak cihazlarda **Kayıtlı şifreyi unut** kullanılmalıdır. Tarayıcı depolaması engellenirse yeniden şifre girilmesi gerekebilir.
 - GitHub Pages arayüzü statiktir; gerçek erişim denetimi broker hesabı ve MQTT konu izinleriyle sağlanır. Tarayıcıda saklanan şifre şifrelenmiş değildir.
 - BLE termometre gösterimi WOL v1.3.14 veya uyumlu bir yayıncı gerektirir. CC1101 durum yayını gelene kadar mevcut oda kontrol/izleme kartları doğrulanmamış kalır.
-- Mod, RF, hedef ve program değiştirme işlemi yoktur. UI hiçbir MQTT komutu yayınlamaz.
+- Mod, RF, hedef ve program değiştirme işlemi yoktur. UI hiçbir kontrol komutu yayınlamaz; yalnız izleme isteği gönderir.
 - Sıcaklık grafiği yalnızca sayfa açıkken alınan geçerli örnekleri (en çok son iki saat) içerir; S3'ün flash geçmişi değildir.
 - RF TX durumu röle/kombi geri bildirimi değildir.
 
 ## WOL → MQTT veri sözleşmesi (v1)
-WOL v1.3.14, BLE Gateway ölçümlerini yaklaşık 30 saniyede bir yayınlar. Bu arayüz cihazdan kontrol komutu beklemez. CC1101 için ayrı telemetri sözleşmesi aşağıda korunmuştur.
+WOL v1.3.15, geçerli izleme isteği varken BLE Gateway ölçümlerini yaklaşık 10 saniyede bir yayınlar. Eski v1.3.14 sürümü ile 30 saniyelik sürekli yayın devam eder. Bu arayüz cihazdan kontrol komutu beklemez. CC1101 için ayrı telemetri sözleşmesi aşağıda korunmuştur.
 
 `ev/termometre/gateway/status`:
 
@@ -27,3 +27,11 @@ Gerçek mesaj tam dört benzersiz sensör ID'si içerir (1–4). `ts` UTC Unix s
 
 `status`, mevcut CC1101 /api/pilot/status JSON içeriğidir. Üç oda dizisi gerekir. Program ve ayrıntılı tanılama alanları korunabilir; sayfa durum değişikliklerini görüntüler, komut vermez. Başarısız HTTP sorgusunda eski sıcaklıkları yeniden zaman damgalamayın; `c3_reachable:false` ve geçerli `observed_at` ile yayınlayın. Retain olarak alınan veri kendi başına çevrimiçi olmayı doğrulamaz. 20 saniyeyi geçen telemetri ve 130 saniyeyi geçen BLE örneği güncel kabul edilmez. WOL bağlantı guard, Pushover ve LEGACY geçişleri ayrı firmware aşamasıdır; bu web sürümü bunları uygulamaz.
 
+
+## İzleme oturumu (v0.5 + WOL v1.3.15)
+- Başarılı MQTT giriş ve abonelikten itibaren en fazla 15 dakika (mutlak zaman); bağlantı kesilip yeniden kurulması süreyi uzatmaz. Kalan süre durum kartındadır.
+- Sayfa, abonelikten hemen sonra ve her 10 saniyede, görünürlük değişiminde ve geri dönüşte `ev/termometre/telemetry/request` konusuna QoS 1, retain=false ile `view-v1:V:<unix_s>:<oturum_bitis_unix_s>` (arka planda B) yollar.
+- WOL, son geçerli isteği görünür sayfa için en çok 30 saniye, arka plan için en çok 120 saniye geçerli sayar; her durumda oturum bitişine kadar. Birden çok istemcinin geçerli süreleri birleşir. WOL'un MQTT bağlantısı ve yerel HTTP okuması sürekli kalır; diğer mevcut MQTT yayınları değişmez.
+- Arka plana geçiş bağlantıyı kapatmaz. Tarayıcı/işletim sistemi askıya alırsa ağ ve zamanlayıcılar durabilir; bu durumda WOL geçerlilik süresi dolunca yayını keser, sayfa süre dolmadan geri dönerse yeniden ister. MQTT keepalive 180 saniye.
+- 15 dakika dolduğunda sayfa MQTT bağlantısını kapatır, otomatik yeniden bağlantıyı engeller, görüntüyü kilitler ve sekmeyi kapatmayı dener. Tarayıcı normal açılmış sekmeyi JavaScript ile kapatmaya izin vermeyebilir; bu durumda süre doldu ekranı kalır. Sayfayı yeniden açmak veya yenilemek gerekir.
+- EMQX ACL: termometre_aile Publish Allow ve esp32_wol Subscribe Allow, tam konu `ev/termometre/telemetry/request`. Durum konularının mevcut izinleri korunur.

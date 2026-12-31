@@ -6,19 +6,21 @@ assert.match(html,/<div id="app" hidden>/);
 assert.match(html,/<input id="loginPassword" type="password"/);
 assert.doesNotMatch(html,/<input id="username"/);
 function boot(saved=new Map(),blocked=false){
- const nodes=new Map(),clients=[],listeners={},timers=new Map();let nextTimer=0,time=0;
+ const nodes=new Map(),clients=[],listeners={},docListeners={},intervals=[],timers=new Map();let nextTimer=0,time=0,closed=0;
+ class FakeDate extends Date{static now(){return 1798720000000+time;}}
  function advance(ms){const end=time+ms;for(;;){const next=[...timers.entries()].filter(([_,v])=>v.at<=end).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;const [id,v]=next;time=v.at;timers.delete(id);v.fn();}time=end;}
  const get=id=>{if(!nodes.has(id))nodes.set(id,{hidden:id==='app',value:'',textContent:'',classList:{toggle(){},add(){},remove(){}},addEventListener(){}});return nodes.get(id);};
  class Client{
   constructor(options){Object.assign(this,options);this.running=false;clients.push(this);}
   start(){this.running=true;}
   stop(){this.running=false;}
+  publish(topic,payload){(this.publications??=[]).push({topic,payload});return Promise.resolve();}
   subscribe(topics,callback){this.topics=topics;this.suback=callback;}
  }
  const storage={getItem(k){if(blocked)throw Error('denied');return saved.get(k)||null;},setItem(k,v){if(blocked)throw Error('denied');saved.set(k,v);},removeItem(k){if(blocked)throw Error('denied');saved.delete(k);}};
- const ctx={console,crypto,localStorage:storage,MqttWssClient:Client,document:{getElementById:get,addEventListener(){},body:{style:{}}},window:{addEventListener(name,fn){listeners[name]=fn;}},setTimeout(fn,ms){const id=++nextTimer;timers.set(id,{fn,at:time+ms});return id;},clearTimeout(id){timers.delete(id);},setInterval(){},requestAnimationFrame(){}};
+ const ctx={console,crypto,Date:FakeDate,localStorage:storage,MqttWssClient:Client,document:{getElementById:get,hidden:false,addEventListener(name,fn){docListeners[name]=fn;},body:{style:{}}},window:{close(){closed++;},addEventListener(name,fn){listeners[name]=fn;}},setTimeout(fn,ms){const id=++nextTimer;timers.set(id,{fn,at:time+ms});return id;},clearTimeout(id){timers.delete(id);},setInterval(fn,ms){intervals.push({fn,ms});},requestAnimationFrame(){}};
  vm.createContext(ctx);vm.runInContext(source,ctx);
- return {get,clients,saved,listeners,advance,submit(p){get('loginPassword').value=p;get('loginForm').onsubmit({preventDefault(){}});},accept(){const c=clients.at(-1);c.onConnect();assert.equal(c.topics.join(','),'ev/termometre/cc1101/status,ev/termometre/gateway/status');c.suback(true);}};
+ return {get,clients,saved,listeners,advance,intervals,get closed(){return closed;},visible(v){ctx.document.hidden=!v;docListeners.visibilitychange();},submit(p){get('loginPassword').value=p;get('loginForm').onsubmit({preventDefault(){}});},accept(){const c=clients.at(-1);c.onConnect();assert.equal(c.topics.join(','),'ev/termometre/cc1101/status,ev/termometre/gateway/status');c.suback(true);}};
 }
 const first=boot();
 assert.equal(first.get('app').hidden,true);
@@ -76,3 +78,23 @@ const blocked=boot(new Map(),true);blocked.submit(password);blocked.accept();
 assert.equal(blocked.get('app').hidden,false);
 assert.equal(blocked.saved.has(KEY),false);
 console.log('PASS: password only, failed authentication/ACL, delayed remembered login, cancel by forgetting, immediate connect, disconnect, expired password, offline retry, blocked storage');
+
+const demand=boot();demand.submit(password);
+const c=demand.clients[0];
+assert.equal(c.publications,undefined);
+demand.accept();
+const initial=c.publications[0];assert.equal(initial.topic,'ev/termometre/telemetry/request');
+assert.match(initial.payload,/^view-v1:V:1798720000:1798720900$/);
+const pulse=demand.intervals.find(i=>i.ms===10000);assert(pulse);
+demand.advance(10000);pulse.fn();
+assert.equal(c.publications.at(-1).payload,'view-v1:V:1798720010:1798720900');
+demand.visible(false);assert.equal(c.publications.at(-1).payload,'view-v1:B:1798720010:1798720900');assert(c.running);
+demand.advance(500000);pulse.fn();assert.equal(c.publications.at(-1).payload,'view-v1:B:1798720510:1798720900');
+c.onDisconnect('test');demand.accept();assert.equal(c.publications.at(-1).payload,'view-v1:B:1798720510:1798720900');
+demand.visible(true);assert.equal(c.publications.at(-1).payload,'view-v1:V:1798720510:1798720900');
+demand.advance(390000);assert.equal(demand.closed,1);assert.equal(c.running,false);assert(demand.get('app').hidden);
+assert(demand.get('loginSubmit').disabled);assert.match(demand.get('loginMessage').textContent,/15 dakikalık/);
+const count=c.publications.length;demand.visible(true);pulse.fn();demand.listeners.online();demand.submit(password);demand.advance(3000);
+assert.equal(c.publications.length,count);assert.equal(demand.clients.length,1);
+assert(demand.saved.has(KEY));
+console.log('PASS: immediate request, 10s pulse, background continuity, reconnect preserves deadline, 15min close/lock, no auto restart');

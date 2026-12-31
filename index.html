@@ -120,7 +120,7 @@ button:disabled{cursor:default}button.readonly{opacity:.87;pointer-events:none}.
 #loginMessage{font-size:13px;line-height:1.5;color:#687f92;text-align:center}
 #loginMessage:empty{display:none}
 #loginMessage.error{color:#a64b32}
-/* v0.4: Gateway BLE read-only measurements, in the existing card style. */
+/* v0.5: Gateway BLE read-only measurements, in the existing card style. */
 .thermoPanel{padding:15px 16px}.thermoHeader{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}.thermoHeader h2{font-size:16px;color:#315b7e;margin:0}.thermoHeader strong{font-size:11px;color:#718399;text-align:right}.thermoHeader strong.live{color:#25815a}.thermoHeader strong.warning{color:#a64b32}
 .thermoGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.thermoTile{border:1px solid #d9e3ed;background:#f8fbfe;border-radius:13px;min-width:0;padding:11px 10px}.thermoTile[data-fresh="true"]{background:#f5faff}.thermoTileTitle{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:12px;color:#526b83;font-weight:800}.thermoTileState{font-size:10px;color:#718399;text-align:right}.thermoTile[data-fresh="true"] .thermoTileState{color:#25815a}.thermoTemp{font-size:28px;font-weight:820;letter-spacing:-1px;line-height:1.25;margin:7px 0;color:#203348;font-variant-numeric:tabular-nums}.thermoDetails{display:grid;gap:3px;font-size:11px;color:#657c90;font-variant-numeric:tabular-nums}.thermoDetails span{color:#203348;font-weight:700}.thermoTile .readingAge{min-height:0;margin-top:7px;font-size:10px}
 </style></head><body>
@@ -139,6 +139,7 @@ button:disabled{cursor:default}button.readonly{opacity:.87;pointer-events:none}.
 <div class="mqttRow"><span>WOL Gateway</span><strong id="wolState">—</strong></div>
 <div class="mqttRow"><span>CC1101 C3</span><strong id="c3State">—</strong></div>
 <div class="mqttRow"><span>Son telemetri</span><strong id="telemetryAge">—</strong></div>
+<div class="mqttRow"><span>Kalan izleme süresi</span><strong id="sessionRemaining">—</strong></div>
 <details id="mqttSettings"><summary>MQTT bağlantı ayarları</summary>
 <div class="mqttActions"><button id="disconnect" type="button">Bağlantıyı kes</button><button id="forgetInApp" type="button">Kayıtlı şifreyi unut</button></div></details>
 <div class="mqttMessage" id="mqttMessage" aria-live="polite">WOL telemetrisi bekleniyor. İlk sürüm yalnızca izleme yapar.</div></section>
@@ -181,4 +182,4 @@ button:disabled{cursor:default}button.readonly{opacity:.87;pointer-events:none}.
 <div id="chartStatus">Grafik hazırlanıyor…</div>
 </section></div>
 </div>
-<script src="./mqtt-wss.js"></script><script src="./app.js?v=0.4"></script></body></html>
+<script src="./mqtt-wss.js?v=0.5"></script><script src="./app.js?v=0.5"></script></body></html>

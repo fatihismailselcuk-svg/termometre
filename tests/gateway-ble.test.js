@@ -11,7 +11,7 @@ const store=new Map(),document={getElementById:id=>ids.get(id),createElement:()=
 const window={addEventListener(){}};
 let offset=0;class FakeDate extends Date{constructor(...args){super(...(args.length?args:[FakeDate.now()]))}static now(){return Date.now()+offset}}
 let mqtt;
-class MockMqtt {constructor(o){Object.assign(this,o);mqtt=this;}start(){this.running=true;this.onConnect();}subscribe(topics,cb){this.topics=topics;cb(true);}stop(){this.running=false;}publish(){throw Error('Unexpected publish')}}
+class MockMqtt {constructor(o){Object.assign(this,o);mqtt=this;}start(){this.running=true;this.onConnect();}subscribe(topics,cb){this.topics=topics;cb(true);}stop(){this.running=false;}publish(topic,payload){assert.equal(topic,'ev/termometre/telemetry/request');assert.match(payload,/^view-v1:[VB]:[0-9]{10}:[0-9]{10}$/);return Promise.resolve();}}
 const c=vm.createContext({document,window,Date:FakeDate,Intl,crypto:webcrypto,MqttWssClient:MockMqtt,localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},setTimeout:()=>1,clearTimeout(){},setInterval(){},requestAnimationFrame(){},console});
 vm.runInContext(j,c);
 const get=id=>ids.get(id),tile=(i,k)=>get('thermoSensors').children[i-1].querySelector('[data-thermo="'+k+'"]').textContent;
@@ -35,5 +35,5 @@ send(payload);
 const cs={schema:1,observed_at:ts,c3_reachable:true,status:{mode:'LEGACY',fw:'v3.12',rooms:[0,1,2].map(i=>({configured:true,sensor_ok:true,temp:22+i,temp_age_ms:2000,tx_known:true,tx_on:false,override:0,week:[]}))}};
 send(cs,false,'ev/termometre/cc1101/status');assert.equal(get('c3State').textContent,'Çevrimiçi');assert.equal(get('rooms').children[0].querySelector('[data-val="temp"]').textContent,'22.0°');assert.equal(get('weeklyLauncher').disabled,false);
 mqtt.onDisconnect('test');assert.equal(tile(1,'temp'),'—');assert.equal(get('thermoSource').textContent,'MQTT bağlı değil');
-assert(!/\.publish\s*\(/.test(j));assert(h.includes('id="legacyBtn" disabled'));assert(h.includes('id="autoBtn" disabled'));
+assert.equal((j.match(/\.publish\s*\(/g)||[]).length,1);assert(j.includes('instance.publish(REQUEST_TOPIC,'));assert(h.includes('id="legacyBtn" disabled'));assert(h.includes('id="autoBtn" disabled'));
 console.log('PASS: mock-DOM MQTT login, subscriptions, retained/fresh/stale/offline, ID mapping, invalid battery, out-of-order, CC1101 legacy compatibility, read-only, disconnect');

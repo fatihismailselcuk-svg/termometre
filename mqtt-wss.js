@@ -43,7 +43,7 @@
       this.connectTimer=setTimeout(()=>{if(this.ws===ws&&!this.connected){this.notifyError('MQTT bağlantısı zaman aşımına uğradı.');ws.close();}},15000);
       ws.onopen=()=>{
         if(this.ws!==ws)return;
-        const vh=Uint8Array.from([0,4,77,81,84,84,4,0xC2,0,60]); // MQTT 3.1.1, clean session, user+pass
+        const vh=Uint8Array.from([0,4,77,81,84,84,4,0xC2,0,180]); // MQTT 3.1.1, clean session, user+pass
         this.send(packet(0x10,join([vh,str(this.clientId),str(this.username),str(this.password)])));
       };
       ws.onmessage=async(e)=>{
@@ -139,7 +139,7 @@
     }
     checkPing(){
       if(!this.connected)return;
-      if(this.pingSentAt){if(Date.now()-this.pingSentAt>20000){this.notifyError('MQTT ping yanıtı alınamadı.');this.ws?.close();}return;}
+      if(this.pingSentAt){if(Date.now()-this.pingSentAt>90000){this.notifyError('MQTT ping yanıtı alınamadı.');this.ws?.close();}return;}
       if(Date.now()-this.lastTraffic>40000){this.pingSentAt=Date.now();try{this.send(packet(0xC0));}catch{this.ws?.close();}}
     }
   }
