@@ -1,4 +1,4 @@
-# Ev Isıtma – MQTT izleme v0.6
+# Ev Isıtma – MQTT izleme v0.7
 
 `index.html` CC1101 v3.12 /app görünümünün salt okunur MQTT uyarlamasıdır. v0.4 mevcut arayüzü koruyarak dört BLE termometresini ayrı bir ID1–ID4 ölçüm bölümünde gösterir; oda eşlemesi varsayılmaz. `ble_legacy.html` önceki doğrudan BLE sayfasının değiştirilmemiş arşividir.
 
@@ -37,8 +37,8 @@ Gerçek mesaj tam dört benzersiz sensör ID'si içerir (1–4). `ts` UTC Unix s
 - EMQX ACL: termometre_aile Publish Allow ve esp32_wol Subscribe Allow, tam konu `ev/termometre/telemetry/request`. Durum konularının mevcut izinleri korunur.
 
 
-## Geçmiş veriler (v0.6 + WOL v1.3.17)
-Termometreler kartındaki Geçmiş veriler düğmesi, 15 dk / 60 dk / 3 saat / Tümü aralıklarını seçer. Getir ile tek seferlik MQTT aktarımı başlatılır. Sıcaklık varsayılan; nem, RSSI, tahmini paket kaybı ve dört ID seçimi alınan veri üzerinde yerel çalışır. CSV indir, alınan ham satırları saklar.
+## Geçmiş veriler (v0.7 + WOL v1.3.18)
+Termometreler kartındaki Geçmiş veriler düğmesi, 15 dk / 60 dk / 3 saat / 8 saat / Tümü aralıklarını seçer. Getir ile tek seferlik MQTT aktarımı başlatılır. Sıcaklık varsayılan; nem, RSSI, tahmini paket kaybı ve dört ID seçimi alınan veri üzerinde yerel çalışır. CSV indir, alınan ham satırları saklar.
 - Web `ev/termometre/history/request` konusuna Publish Allow ve `ev/termometre/history/response` Subscribe Allow; WOL ters izinlere ihtiyaç duyar. Eksik arşiv izni normal canlı veri aboneliğini etkilemez.
 - WOL mevcut Gateway /history.csv arşivinden parçalı ve non-retained yanıt yollar. ID, parça sırası ve son satır sayısı doğrulanır. Tam arşivde en çok 12288 kayıt; zaman bilgisi olmayan kayıtlar Tümü CSV'sinde yer alır ancak grafikte gösterilmez.
 - 15 dakikalık web oturumu değişmez. Tam arşiv isteği normal canlı yerel HTTP okumalarını geçici geciktirebilir. Arşiv aktarımı MQTT kotası kullanır; yalnızca Getir düğmesiyle başlar.

@@ -195,15 +195,15 @@ button:disabled{cursor:default}button.readonly{opacity:.87;pointer-events:none}.
 <div class="overlay" id="historyOverlay"><section class="chartSheet" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
 <div class="sheethead"><h2 id="historyTitle">Geçmiş veriler</h2><button class="x" type="button" id="closeHistory" aria-label="Kapat">×</button></div>
 <div class="historyControls">
-<label>Zaman aralığı<select id="historyRange"><option value="900" selected>Son 15 dk</option><option value="3600">Son 60 dk</option><option value="10800">Son 3 saat</option><option value="0">Tümü</option></select></label>
+<label>Zaman aralığı<select id="historyRange"><option value="900" selected>Son 15 dk</option><option value="3600">Son 60 dk</option><option value="10800">Son 3 saat</option><option value="28800">Son 8 saat</option><option value="0">Tümü</option></select></label>
 <label>Ölçüt<select id="historyMetric"><option value="temp" selected>Sıcaklık</option><option value="rh">Nem</option><option value="loss">Paket kaybı</option><option value="rssi">RSSI</option></select></label>
 <button type="button" id="historyFetch">Getir</button>
 </div>
 <div class="historyIds"><label style="color:#2176b8"><input type="checkbox" id="histId1" checked>ID 1</label><label style="color:#d57b22"><input type="checkbox" id="histId2" checked>ID 2</label><label style="color:#25815a"><input type="checkbox" id="histId3" checked>ID 3</label><label style="color:#8558b1"><input type="checkbox" id="histId4" checked>ID 4</label></div>
 <p class="chartSub" id="historyMetricLabel">Sıcaklık (°C)</p><div class="chartBox"><canvas id="historyChart" role="img" aria-label="Termometre geçmiş ölçüm grafiği"></canvas></div>
 <div id="historyStatus" role="status" aria-live="polite">Aralığı seçip Getir düğmesine basın.</div>
-<div id="historyLossNote" hidden>Paket kaybı sıra numarası farkından tahmin edilir; sensör yeniden başlatmaları ve kayıt boşlukları kesin olarak ayırt edilemez. Son 15–180 dk: 5 dk, tümü: 15 dk grupları.</div>
+<div id="historyLossNote" hidden>Paket kaybı sıra numarası farkından tahmin edilir; sensör yeniden başlatmaları ve kayıt boşlukları kesin olarak ayırt edilemez. Seçili zaman aralıkları: 5 dk, tümü: 15 dk grupları.</div>
 <button type="button" id="historyDownload" class="historyDownload" disabled>CSV indir</button>
 </section></div>
 </div>
-<script src="./mqtt-wss.js?v=0.6"></script><script src="./history.js?v=0.6"></script><script src="./app.js?v=0.6"></script></body></html>
+<script src="./mqtt-wss.js?v=0.7"></script><script src="./history.js?v=0.7"></script><script src="./app.js?v=0.7"></script></body></html>

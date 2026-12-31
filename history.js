@@ -81,7 +81,7 @@
    if(!this.api.ready()){this.status('MQTT bağlantısı bekleniyor.');return;}
    this.cancel(true);
    const client=this.api.client(),span=Number($('historyRange').value),now=Math.floor(Date.now()/1000),end=Math.floor(this.api.deadline()/1000);
-   if(![0,900,3600,10800].includes(span)||end<=now){this.status('İzleme oturumu sona erdi.');return;}
+   if(![0,900,3600,10800,28800].includes(span)||end<=now){this.status('İzleme oturumu sona erdi.');return;}
    const id=Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join('');
    const r={id,client,span,now,end,next:0,rows:[],ordinal:0};
    this.req=r;$('historyFetch').disabled=true;this.status('Geçmiş veriler isteniyor…');
@@ -108,7 +108,7 @@
    const [parts,count,unknown,truncated]=head.slice(3).map(Number);
    if(parts!==r.next||count!==r.rows.length||unknown>MAX_ROWS||truncated>1)return failure('Aktarım eksik; tekrar deneyin.');
    this.rows=r.rows;this.span=r.span;this.stamp=r.now;this.cancel(false);$('historyDownload').disabled=!this.rows.length;
-   this.status(count.toLocaleString('tr-TR')+' kayıt · '+({0:'Tümü',900:'15 dk',3600:'60 dk',10800:'3 saat'}[this.span])+(unknown?' · '+unknown+' saat bilgisi olmayan kayıt '+(this.span?'atlandı':'grafiğe alınmadı'):'')+(truncated?' · Aralık sınıra takıldı, Tümü ile deneyin.':''));
+   this.status(count.toLocaleString('tr-TR')+' kayıt · '+({0:'Tümü',900:'15 dk',3600:'60 dk',10800:'3 saat',28800:'8 saat'}[this.span])+(unknown?' · '+unknown+' saat bilgisi olmayan kayıt '+(this.span?'atlandı':'grafiğe alınmadı'):'')+(truncated?' · Aralık sınıra takıldı, Tümü ile deneyin.':''));
    this.render();
   }
   render(){

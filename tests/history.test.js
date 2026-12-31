@@ -31,9 +31,9 @@ v.handle('h1|'+req.id+'|D|0\n'+line,{});assert.equal(v.req.rows.length,1);
 v.handle('h1|'+req.id+'|E|1|1|0|0',{});assert.equal(v.rows.length,1);assert.equal(v.req,null);assert(!element('historyDownload').disabled);
 const n=published.length;for(const m of ['rh','loss','rssi','temp']){element('historyMetric').value=m;element('historyMetric').onchange();}
 assert.equal(published.length,n);
-element('historyRange').value='10800';element('historyRange').onchange();assert.equal(v.rows.length,0);
+element('historyRange').value='28800';element('historyRange').onchange();assert.equal(v.rows.length,0);
 element('historyFetch').onclick();assert.equal(subscribed.length,1);
-const second=v.req;v.handle('h1|'+second.id+'|D|1\n'+line,{});assert.equal(v.req,null);assert.match(element('historyStatus').textContent,/eksik/);
+const second=v.req;assert.equal(second.span,28800);assert(published.at(-1).payload.includes(':28800:'));v.handle('h1|'+second.id+'|D|1\n'+line,{});assert.equal(v.req,null);assert.match(element('historyStatus').textContent,/eksik/);
 assert(published.at(-1).payload.endsWith(':cancel'));
 element('historyFetch').onclick();element('closeHistory').onclick();assert(!opened);assert(published.at(-1).payload.endsWith(':cancel'));
 v.reset();assert.equal(v.rows.length,0);assert(element('historyDownload').disabled);
