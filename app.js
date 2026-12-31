@@ -4,6 +4,8 @@ const BROKER='wss://mfc1e7d3.ala.us-east-1.emqxsl.com:8084/mqtt';
 const USERNAME='termometre_aile', REMEMBER_PASSWORD_KEY='termometre_mqtt_password_v1';
 const STATUS_TOPIC='ev/termometre/cc1101/status', GATEWAY_TOPIC='ev/termometre/gateway/status';
 const REQUEST_TOPIC='ev/termometre/telemetry/request', REQUEST_MS=10000, SESSION_MS=15*60*1000;
+const HISTORY_RESPONSE_TOPIC='ev/termometre/history/response';
+let historyView=null;
 const LIVE_MS=20000, SENSOR_STALE_MS=130000;
 const THERMO_PACKET_MAX_MS=90000, THERMO_SENSOR_MAX_MS=95000;
 let client=null, connected=false, subscribed=false, snapshot=null, gateway=null, thermoSnapshot=null, data=null, statusRxAt=0, chartRoom=-1;
@@ -114,6 +116,7 @@ function renderDiagnostics(){
 }
 function render(){
  if(!checkSession())return;
+ historyView?.setReady(gateUnlocked&&connected&&subscribed);
  $('sessionRemaining').textContent=gateUnlocked&&sessionDeadline?ageText(Math.max(0,sessionDeadline-Date.now())):'—';
  $('clock').textContent='· '+trDate();
  const live=!!verifiedConnection(),thermoLive=thermoPacketCurrent()&&!thermoSnapshot.retained;
@@ -215,6 +218,7 @@ function scheduleRememberedLogin(){
 }
 function resetConnection(){
  cancelAutoLogin();clearTimeout(loginTimer);loginTimer=null;clearTimeout(sessionTimer);sessionTimer=null;sessionDeadline=0;
+ historyView?.reset();
  const old=client;client=null;old?.stop();connected=false;subscribed=false;snapshot=null;gateway=null;thermoSnapshot=null;
  history.forEach(h=>h.length=0);
  closeOverlay('weeklyOverlay');closeOverlay('chartOverlay');render();
@@ -233,6 +237,7 @@ function connectPassword(password){
  const instance=new MqttWssClient({url:BROKER,username:USERNAME,password,clientId:'thermo-web-'+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join(''),
   onConnect(){
    if(client!==instance||!checkSession())return;
+   historyView?.reset();
    connected=true;subscribed=false;snapshot=null;gateway=null;thermoSnapshot=null;
    instance.subscribe([STATUS_TOPIC,GATEWAY_TOPIC],ok=>{
     if(client!==instance||!checkSession())return;
@@ -247,6 +252,7 @@ function connectPassword(password){
   },
   onDisconnect(reason){
    if(client!==instance)return;
+   historyView?.reset();
    connected=false;subscribed=false;snapshot=null;gateway=null;thermoSnapshot=null;
    if(!gateUnlocked||!instance.running){disconnect(reason,true);return;}
    msg(reason);render();
@@ -259,7 +265,7 @@ function connectPassword(password){
    }else if(!gateUnlocked){disconnect(reason,true);}
    else msg(reason);
   },
-  onMessage(topic,payload,meta){if(client===instance&&gateUnlocked&&subscribed&&checkSession())ingest(topic,payload,meta);}
+  onMessage(topic,payload,meta){if(client===instance&&gateUnlocked&&subscribed&&checkSession()){if(topic===HISTORY_RESPONSE_TOPIC)historyView?.handle(payload,meta);else ingest(topic,payload,meta);}}
  });
  client=instance;loginTimer=setTimeout(()=>{if(client===instance&&!gateUnlocked)disconnect('MQTT giriş veya abonelik zaman aşımı. Tekrar deneyin.',true);},25000);
  instance.start();
@@ -276,10 +282,14 @@ window.addEventListener('storage',e=>{if(sessionExpired)return;if(e.key===REMEMB
 $('weeklyLauncher').onclick=()=>{if(!verifiedConnection())return;renderSavedWeek($('weeklyOverview'),[0,1,2]);openOverlay('weeklyOverlay');};
 $('closeWeekly').onclick=()=>closeOverlay('weeklyOverlay');$('closeChart').onclick=()=>closeOverlay('chartOverlay');
 for(const id of ['weeklyOverlay','chartOverlay'])$(id).onclick=e=>{if(e.target===$(id))closeOverlay(id);};
-window.addEventListener('offline',()=>{if(!checkSession())return;if(!gateUnlocked){disconnect('Tarayıcı çevrimdışı.',true);return;}client?.stop();connected=false;subscribed=false;snapshot=null;gateway=null;thermoSnapshot=null;msg('Tarayıcı çevrimdışı.');render();});
+window.addEventListener('offline',()=>{if(!checkSession())return;if(!gateUnlocked){disconnect('Tarayıcı çevrimdışı.',true);return;}historyView?.reset();client?.stop();connected=false;subscribed=false;snapshot=null;gateway=null;thermoSnapshot=null;msg('Tarayıcı çevrimdışı.');render();});
 window.addEventListener('online',()=>{if(!checkSession())return;if(client&&!client.running){msg('MQTT yeniden bağlanıyor…');client.start();}else if(!client&&readRememberedPassword())scheduleRememberedLogin();});
 document.addEventListener('visibilitychange',()=>{if(checkSession()){requestThermoTelemetry();if(!document.hidden)render();}});
 window.addEventListener('pageshow',()=>{if(checkSession())requestThermoTelemetry();});
+if(typeof ThermoHistoryView==='function')historyView=new ThermoHistoryView({
+ client:()=>client,ready:()=>gateUnlocked&&connected&&subscribed&&checkSession(),
+ deadline:()=>sessionDeadline,open:()=>openOverlay('historyOverlay'),close:()=>closeOverlay('historyOverlay')
+});
 initRooms();initThermometers();render();setInterval(render,1000);
 setInterval(requestThermoTelemetry,REQUEST_MS);
 refreshGate();scheduleRememberedLogin();
