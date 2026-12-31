@@ -1,4 +1,4 @@
-# Ev Isıtma – MQTT izleme v0.7
+# Ev Isıtma – MQTT izleme v0.8
 
 `index.html` CC1101 v3.12 /app görünümünün salt okunur MQTT uyarlamasıdır. v0.4 mevcut arayüzü koruyarak dört BLE termometresini ayrı bir ID1–ID4 ölçüm bölümünde gösterir; oda eşlemesi varsayılmaz. `ble_legacy.html` önceki doğrudan BLE sayfasının değiştirilmemiş arşividir.
 
@@ -43,3 +43,10 @@ Termometreler kartındaki Geçmiş veriler düğmesi, 15 dk / 60 dk / 3 saat / 8
 - WOL mevcut Gateway /history.csv arşivinden parçalı ve non-retained yanıt yollar. ID, parça sırası ve son satır sayısı doğrulanır. Tam arşivde en çok 12288 kayıt; zaman bilgisi olmayan kayıtlar Tümü CSV'sinde yer alır ancak grafikte gösterilmez.
 - 15 dakikalık web oturumu değişmez. Tam arşiv isteği normal canlı yerel HTTP okumalarını geçici geciktirebilir. Arşiv aktarımı MQTT kotası kullanır; yalnızca Getir düğmesiyle başlar.
 - Paket kaybı gerçek geçmiş kayıp sayacı değildir; ardışık sıra numarası farkından hesaplanan tahmindir. Reset/uyumsuz sıra farkları dışlanır. 5 dk, tüm aralıkta 15 dk gruplar.
+
+## Canlı paket kaybı (v0.8 + WOL v1.3.19)
+Termometre kartları canlı MQTT içindeki loss_pct değerini gösterir: Gateway açılışından itibaren 100*missed/(received+missed). Eski veya görülmeyen sensörlerde çizgi gösterilir. Geçmiş paket kaybı ayrı dönemsel Seq tahminidir; geçmiş aralıklar ve ACL değişmez.
+
+## Ana ekran uygulaması (PWA)
+Ev Isıtma, Android Chrome ve iPhone Safari için manifest/standalone ve lacivert ev-termometre simgesi kullanır. Android: Chrome menüsündeki yükle/ana ekrana ekle seçeneği. iPhone: Safari Paylaş → Ana Ekrana Ekle, varsa Web Uygulaması Olarak Aç. Daha önce oluşturulan kısayol eski simgeyi tutarsa kaldırıp yeniden ekleyin.
+Service worker yalnızca herkese açık statik uygulama kabuğunu önbelleğe alır; MQTT, şifre, geçmiş veri ve API isteklerini önbelleğe almaz. Çevrimdışı canlı veri yoktur. Mevcut 15 dakikalık izleme süresi ve bağlantı kuralları değişmez.

@@ -20,16 +20,16 @@ get('loginPassword').value='mock';get('loginForm').onsubmit({preventDefault(){}}
 assert.equal(get('app').hidden,false);assert.equal(JSON.stringify(mqtt.topics),'["ev/termometre/cc1101/status","ev/termometre/gateway/status"]');
 const ts=Math.floor(Date.now()/1000),payload={schema:1,ts,source_online:true,sensors:[
 {id:3,seen:true,fresh:true,temp:24.44,rh:29.57,battery_v:3.591,rssi:-45,age_s:5},
-{id:1,seen:true,fresh:true,temp:25.35,rh:28.58,battery_v:3.598,rssi:-39,age_s:8},
-{id:2,seen:true,fresh:true,temp:24.69,rh:28.29,battery_v:null,rssi:-43,age_s:26},
+{id:1,seen:true,fresh:true,temp:25.35,rh:28.58,battery_v:3.598,rssi:-39,age_s:8,loss_pct:1.16},
+{id:2,seen:true,fresh:true,temp:24.69,rh:28.29,battery_v:null,rssi:-43,age_s:26,loss_pct:0},
 {id:4,seen:false,fresh:false,temp:null,rh:null,battery_v:null,rssi:null,age_s:null}]};
 const send=(data,retain=false,topic='ev/termometre/gateway/status')=>mqtt.onMessage(topic,JSON.stringify(data),{retain});
 send(payload,true);assert.equal(get('thermoSource').textContent,'Son kayıt');assert.equal(get('wolState').textContent,'Doğrulanmadı');assert.equal(tile(1,'temp'),'25.35 °C');assert.equal(tile(2,'battery_v'),'—');assert.equal(tile(4,'temp'),'—');
-send(payload);assert.equal(get('thermoSource').textContent,'Gateway çevrimiçi');assert.equal(get('wolState').textContent,'Çevrimiçi');assert.equal(tile(3,'rh'),'29.57 %');assert.equal(tile(4,'state'),'Bekleniyor');assert(get('weeklyLauncher').disabled);
+send(payload);assert.equal(get('thermoSource').textContent,'Gateway çevrimiçi');assert.equal(get('wolState').textContent,'Çevrimiçi');assert.equal(tile(3,'rh'),'29.57 %');assert.equal(tile(1,'loss_pct'),'1.16 %');assert.equal(tile(2,'loss_pct'),'0.00 %');assert.equal(tile(3,'loss_pct'),'—');assert.equal(tile(4,'loss_pct'),'—');assert.equal(tile(4,'state'),'Bekleniyor');assert(get('weeklyLauncher').disabled);
 send({...payload,ts:ts-1,source_online:false});assert.equal(tile(1,'temp'),'25.35 °C');
 send({...payload,sensors:[payload.sensors[0],...payload.sensors.slice(0,3)]});assert.equal(tile(1,'temp'),'25.35 °C');
-offset=71000;vm.runInContext('render()',c);assert.equal(tile(2,'temp'),'—');assert.equal(tile(1,'temp'),'25.35 °C');
-offset=91000;vm.runInContext('render()',c);assert.equal(get('thermoSource').textContent,'Veri eski');assert.equal(tile(1,'temp'),'—');
+offset=71000;vm.runInContext('render()',c);assert.equal(tile(2,'temp'),'—');assert.equal(tile(2,'loss_pct'),'—');assert.equal(tile(1,'temp'),'25.35 °C');
+offset=91000;vm.runInContext('render()',c);assert.equal(get('thermoSource').textContent,'Veri eski');assert.equal(tile(1,'temp'),'—');assert.equal(tile(1,'loss_pct'),'—');
 offset=0;send({...payload,source_online:false});assert.equal(get('thermoSource').textContent,'Gateway erişilemiyor');assert.equal(get('wolState').textContent,'Çevrimiçi');assert.equal(tile(1,'temp'),'—');
 send(payload);
 const cs={schema:1,observed_at:ts,c3_reachable:true,status:{mode:'LEGACY',fw:'v3.12',rooms:[0,1,2].map(i=>({configured:true,sensor_ok:true,temp:22+i,temp_age_ms:2000,tx_known:true,tx_on:false,override:0,week:[]}))}};

@@ -36,7 +36,7 @@ function initRooms(){
 function initThermometers(){
  for(let id=1;id<=4;id++){
   const tile=document.createElement('div');tile.className='thermoTile';tile.dataset.fresh='false';
-  tile.innerHTML='<div class="thermoTileTitle"><span>ID '+id+'</span><span class="thermoTileState" data-thermo="state">Bekleniyor</span></div><div class="thermoTemp" data-thermo="temp">—</div><div class="thermoDetails"><div>Nem: <span data-thermo="rh">—</span></div><div>Pil: <span data-thermo="battery_v">—</span></div><div>RSSI: <span data-thermo="rssi">—</span></div></div><div class="readingAge" data-thermo="age">Ölçüm yok</div>';
+  tile.innerHTML='<div class="thermoTileTitle"><span>ID '+id+'</span><span class="thermoTileState" data-thermo="state">Bekleniyor</span></div><div class="thermoTemp" data-thermo="temp">—</div><div class="thermoDetails"><div>Nem: <span data-thermo="rh">—</span></div><div>Pil: <span data-thermo="battery_v">—</span></div><div>RSSI: <span data-thermo="rssi">—</span></div><div title="Gateway açılışından itibaren toplam ölçüm kaybı">Paket kaybı: <span data-thermo="loss_pct">—</span></div></div><div class="readingAge" data-thermo="age">Ölçüm yok</div>';
   $('thermoSensors').appendChild(tile);
  }
 }
@@ -68,6 +68,7 @@ function renderThermometers(){
   q('rh').textContent=fresh&&finite(s.rh)?s.rh.toFixed(2)+' %':'—';
   q('battery_v').textContent=fresh&&finite(s.battery_v)?s.battery_v.toFixed(3)+' V':'—';
   q('rssi').textContent=fresh&&finite(s.rssi)?s.rssi.toFixed(0)+' dBm':'—';
+  q('loss_pct').textContent=fresh&&finite(s.loss_pct)&&s.loss_pct>=0&&s.loss_pct<=100?s.loss_pct.toFixed(2)+' %':'—';
   q('age').textContent=finite(age)?'Ölçüm: '+ageText(age)+(fresh?'':' · ESKİ'):'Ölçüm yok';
   q('age').classList.toggle('stale',finite(age)&&!fresh);
  }
